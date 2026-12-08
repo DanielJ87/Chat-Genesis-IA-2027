@@ -408,8 +408,7 @@ async function saveConversationAsMemory(){
   }
 
   const recent = messages.slice(-12);
-
-  if(!recent.length){
+ if(!recent.length){
     $("memoryStatus").textContent =
       "Todavía no hay conversación para guardar.";
     return;
