@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -11,20 +10,20 @@
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;color:#fff;font-family:Arial,sans-serif;background:radial-gradient(ellipse at 50% 15%,#21145a,transparent 45%),linear-gradient(160deg,#080817,#090d24 55%,#100823)}
 header{text-align:center;padding:22px 12px 8px}
-h1{margin:0;font-size:30px;letter-spacing:5px;color:#c7b8ff;text-shadow:0 0 15px #805bff}
+h1{margin:0;font-size:30px;letter-spacing:5px;color:#c7b8ff;text-shadow:0 0 15px #805bff,0 0 30px #3d8dff}
 .subtitle{color:#9ba8d7;font-size:12px;letter-spacing:2px;margin-top:8px}
-.core{width:100px;height:100px;margin:20px auto;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,#b9a6ff,#704bff 20%,#152d88 48%,#080817 72%);box-shadow:0 0 25px #7855ff,0 0 65px #315bff}
+.core{width:105px;height:105px;margin:20px auto;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,#b9a6ff,#704bff 20%,#152d88 48%,#080817 72%);box-shadow:0 0 25px #7855ff,0 0 65px #315bff,inset 0 0 25px white}
 .core span{font-size:32px;font-weight:bold}
 main{max-width:760px;margin:auto;padding:12px 15px 25px}
-.panel{border:1px solid #51438c;background:rgba(14,17,43,.96);border-radius:18px;padding:14px;box-shadow:0 0 25px #28205c55}
+.panel{border:1px solid #51438c;background:rgba(14,17,43,.94);border-radius:18px;padding:14px;box-shadow:0 0 25px #28205c55}
 .connection{text-align:center;color:#73e9c2;font-size:12px;margin:0 0 14px}
 select,textarea,input{width:100%;background:#10152f;border:1px solid #514c91;color:white;border-radius:12px;padding:13px;font-size:14px;outline:none}
-input,select{margin-bottom:10px}
-textarea{min-height:75px;resize:vertical}
+select,input{margin-bottom:10px}
 #messages{height:34vh;min-height:220px;overflow-y:auto;padding:8px 3px}
 .msg{padding:13px;margin:10px 0;border-radius:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
 .user{background:linear-gradient(120deg,#4932a1,#244c91);margin-left:12%;border:1px solid #8b79ff}
 .bot{background:#171d3d;margin-right:8%;border:1px solid #3d5795}
+textarea{min-height:75px;resize:vertical}
 button{width:100%;border:0;border-radius:12px;padding:14px;margin-top:9px;color:white;font-size:14px;font-weight:bold;background:linear-gradient(100deg,#7047ed,#287de8);cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}
 .secondary{background:#252c50;border:1px solid #514c91}
@@ -41,7 +40,7 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 .hidden{display:none!important}
 .memory-card p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.5}
 .memory-card small{color:#9ba8d7}
-@media(max-width:420px){.core{width:90px;height:90px}}
+@media(max-width:420px){.auth-actions{grid-template-columns:1fr 1fr}.core{width:95px;height:95px}}
 </style>
 </head>
 <body>
@@ -50,14 +49,12 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 <div class="subtitle">ASISTENTE PERSONAL · VERSION 4.4.0</div>
 </header>
 <div class="core"><span>G</span></div>
-
-<main>
-<div class="panel">
+<main><div class="panel">
 <p class="connection" id="health">● CONECTANDO CON GENESIS IA...</p>
 
 <div class="section-title">🔐 CUENTA PERSONAL</div>
 <div class="authbox" id="authPanel">
-<p class="help">Creá tu cuenta o iniciá sesión para guardar tus recuerdos personales.</p>
+<p class="help">Creá una cuenta o iniciá sesión para guardar tus recuerdos personales en Supabase.</p>
 <input id="email" type="email" autocomplete="email" placeholder="Tu correo electrónico">
 <input id="password" type="password" autocomplete="current-password" placeholder="Contraseña (mínimo 6 caracteres)">
 <div class="auth-actions">
@@ -66,19 +63,14 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 </div>
 <p class="help" id="authStatus">Todavía no iniciaste sesión.</p>
 </div>
-
 <div class="authbox hidden" id="userPanel">
 <p id="userLabel" class="help"></p>
 <button type="button" id="signOut" class="secondary">CERRAR SESIÓN</button>
 </div>
 
 <div class="section-title">🤖 INTELIGENCIA ARTIFICIAL</div>
-<select id="provider">
-<option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option>
-</select>
-
+<select id="provider"><option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option></select>
 <div id="messages" aria-live="polite"></div>
-
 <form id="form">
 <textarea id="input" placeholder="Escribí tu mensaje para GENESIS IA..." required></textarea>
 <div class="auth-actions">
@@ -87,60 +79,61 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 </div>
 <button id="send" type="submit">✧ ENVIAR MENSAJE</button>
 </form>
-
 <div id="status">Iniciando GENESIS IA...</div>
 
 <div class="section-title">🧠 MEMORIA PERSONAL EN LA NUBE</div>
-<p class="help">Iniciá sesión para guardar recuerdos privados en tu cuenta.</p>
+<p class="help">Iniciá sesión para guardar recuerdos privados en tu cuenta. Los recuerdos se guardan cuando tocás el botón.</p>
 <textarea id="memoryInput" placeholder="Escribí un recuerdo para guardar."></textarea>
 <button type="button" id="saveMemory">💾 GUARDAR ESTE RECUERDO</button>
 <button type="button" id="saveConversationMemory" class="secondary">🧠 GUARDAR CHAT RECIENTE EN MI MEMORIA</button>
-<div class="memory-status" id="memoryStatus">INICIÁ SESIÓN PARA USAR LA MEMORIA</div>
+<div class="memory-status" id="memoryStatus">INICIÁ SESIÓN PARA USAR LA MEMORIA EN LA NUBE</div>
 <div id="memoryList"></div>
 
 <div class="section-title">📚 HISTORIAL DE CONVERSACIONES</div>
-<p class="help" id="historyInfo">El historial se guarda en este dispositivo.</p>
+<p class="help" id="historyInfo">El historial se guarda en este dispositivo y separado por cuenta.</p>
 <button type="button" class="secondary" id="saveChat">GUARDAR CONVERSACIÓN AHORA</button>
 <button type="button" class="secondary" id="exportChat">EXPORTAR CONVERSACIÓN</button>
 <button type="button" class="danger" id="clearHistory">BORRAR HISTORIAL DE ESTA CUENTA</button>
-</div>
-</main>
-
+</div></main>
 <footer>GENESIS IA · MEMORIA PERSONAL · VERSION 4.4.0</footer>
 
 <script>
 "use strict";
 
-// CONFIGURACIÓN EXISTENTE
+// Configuración pública de Supabase. No coloques claves secretas de proveedores aquí.
 const SUPABASE_URL = "https://rhqwdhcqaojwxvandbgw.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhbGciOiJIUzI1NiIsInJlZiI6InJocXdkaGNxYW9qd3h2YW5kYmd3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3Mjg5ODQsImV4cCI6MjExMjMwNDk4NH0.--k-4beScjfTc1HLH7ElxsLm0dU9i4iDBYCwUsTPH8g";
 const API_BASE = "https://chat-g-nesis-ia-5.onrender.com";
 const HISTORY_PREFIX = "genesis_history_v44_";
 
 const $ = id => document.getElementById(id);
-
-let supabaseClient = null;
-let currentUser = null;
-let messages = [];
-let memoryItems = [];
-let recognition = null;
-let listening = false;
-let speechSupported = false;
-let autoSendVoice = false;
-
 const box = $("messages");
+const statusBox = $("status");
 const input = $("input");
 const sendButton = $("send");
+const health = $("health");
 const providerSelect = $("provider");
+const memoryInput = $("memoryInput");
 
-function setStatus(text){
-  $("status").textContent = text;
+let messages = [];
+let currentUser = null;
+let memoryItems = [];
+let supabaseClient = null;
+let recognition = null;
+
+function setStatus(message){ statusBox.textContent = message; }
+function setAuthStatus(message){ $("authStatus").textContent = message; }
+function historyKey(){ return HISTORY_PREFIX + (currentUser ? currentUser.id : "guest"); }
+
+function readStorage(key, fallback){
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : value;
+  } catch(error) { return fallback; }
 }
-function setAuthStatus(text){
-  $("authStatus").textContent = text;
-}
-function historyKey(){
-  return HISTORY_PREFIX + (currentUser ? currentUser.id : "guest");
+function writeStorage(key, value){
+  try { localStorage.setItem(key, value); return true; }
+  catch(error){ setStatus("No se pudo guardar en este dispositivo."); return false; }
 }
 function addMessage(role, content){
   const div = document.createElement("div");
@@ -150,31 +143,21 @@ function addMessage(role, content){
   box.scrollTop = box.scrollHeight;
 }
 function updateHistoryInfo(){
-  $("historyInfo").textContent =
-    messages.length + " mensajes guardados en este dispositivo para esta cuenta.";
+  $("historyInfo").textContent = messages.length + " mensajes guardados en este dispositivo para esta cuenta.";
 }
 function saveHistory(){
-  try{
-    localStorage.setItem(historyKey(), JSON.stringify(messages.slice(-100)));
-  }catch(error){
-    setStatus("No se pudo guardar el historial en este dispositivo.");
-  }
+  return writeStorage(historyKey(), JSON.stringify(messages.slice(-100)));
 }
 function loadHistory(){
-  try{
-    const saved = JSON.parse(localStorage.getItem(historyKey()) || "[]");
-    messages = Array.isArray(saved) ? saved.slice(-100) : [];
-  }catch(error){
-    messages = [];
-  }
-
+  try {
+    const saved = JSON.parse(readStorage(historyKey(), "[]"));
+    messages = Array.isArray(saved)
+      ? saved.filter(item => item && ["user","assistant"].includes(item.role) && typeof item.content === "string").slice(-100)
+      : [];
+  } catch(error) { messages = []; }
   box.innerHTML = "";
-  if(messages.length){
-    messages.slice(-40).forEach(item => addMessage(item.role, item.content));
-  }else{
-    addMessage("assistant",
-      "Saludos. Soy GENESIS IA. Estoy lista para ayudarte. ¿Qué deseas hacer hoy?");
-  }
+  if(messages.length) messages.slice(-40).forEach(item => addMessage(item.role, item.content));
+  else addMessage("assistant", "Saludos. Soy GENESIS IA. Estoy lista para ayudarte. ¿Qué deseas hacer hoy?");
   updateHistoryInfo();
 }
 
@@ -182,465 +165,339 @@ function showAccount(user){
   currentUser = user || null;
   $("authPanel").classList.toggle("hidden", !!user);
   $("userPanel").classList.toggle("hidden", !user);
-  $("userLabel").textContent = user
-    ? "Sesión iniciada: " + (user.email || "")
-    : "";
+  $("userLabel").textContent = user ? "Sesión iniciada: " + (user.email || "") : "";
   loadHistory();
   renderMemory();
 }
 
-// CUENTAS SUPABASE
 async function signUp(){
-  if(!supabaseClient){
-    setAuthStatus("No está disponible la conexión con Supabase.");
-    return;
-  }
-
+  if(!supabaseClient){ setAuthStatus("No está disponible la conexión con Supabase."); return; }
   const email = $("email").value.trim();
   const password = $("password").value;
-
-  if(!email || password.length < 6){
-    setAuthStatus("Ingresá un correo válido y una contraseña de al menos 6 caracteres.");
-    return;
-  }
-
+  if(!email || password.length < 6){ setAuthStatus("Ingresá un correo válido y una contraseña de al menos 6 caracteres."); return; }
   setAuthStatus("Creando cuenta...");
-
-  try{
-    const {data,error} = await supabaseClient.auth.signUp({email,password});
+  try {
+    const {data, error} = await supabaseClient.auth.signUp({email, password});
     if(error) throw error;
-
     if(data.session){
       showAccount(data.user);
       setAuthStatus("Cuenta creada e iniciada correctamente.");
       await loadMemories();
-    }else{
+    } else {
       setAuthStatus("Cuenta creada. Revisá tu correo para confirmar el registro y después iniciá sesión.");
     }
-  }catch(error){
-    setAuthStatus("No se pudo crear la cuenta: " + error.message);
-  }
+  } catch(error){ setAuthStatus("No se pudo crear la cuenta: " + error.message); }
 }
-
 async function signIn(){
-  if(!supabaseClient){
-    setAuthStatus("No está disponible la conexión con Supabase.");
-    return;
-  }
-
+  if(!supabaseClient){ setAuthStatus("No está disponible la conexión con Supabase."); return; }
   const email = $("email").value.trim();
   const password = $("password").value;
-
-  if(!email || !password){
-    setAuthStatus("Ingresá tu correo y contraseña.");
-    return;
-  }
-
+  if(!email || !password){ setAuthStatus("Ingresá tu correo y contraseña."); return; }
   setAuthStatus("Iniciando sesión...");
-
-  try{
-    const {data,error} = await supabaseClient.auth.signInWithPassword({
-      email,password
-    });
+  try {
+    const {data, error} = await supabaseClient.auth.signInWithPassword({email, password});
     if(error) throw error;
-
     showAccount(data.user);
     setAuthStatus("Sesión iniciada correctamente.");
     await loadMemories();
-  }catch(error){
-    setAuthStatus("No se pudo iniciar sesión: " + error.message);
-  }
+  } catch(error){ setAuthStatus("No se pudo iniciar sesión: " + error.message); }
 }
-
 async function signOut(){
   if(!supabaseClient) return;
-
-  try{
+  try {
     const {error} = await supabaseClient.auth.signOut();
     if(error) throw error;
-
     memoryItems = [];
-    $("memoryInput").value = "";
+    memoryInput.value = "";
     showAccount(null);
     setAuthStatus("Sesión cerrada.");
-  }catch(error){
-    setAuthStatus("No se pudo cerrar sesión: " + error.message);
-  }
+  } catch(error){ setAuthStatus("No se pudo cerrar sesión: " + error.message); }
 }
 
-async function initializeSupabase(){
-  try{
-    if(!window.supabase || !window.supabase.createClient){
-      throw new Error("No se pudo cargar la biblioteca de Supabase.");
-    }
-
-    supabaseClient = window.supabase.createClient(
-      SUPABASE_URL,
-      SUPABASE_ANON_KEY,
-      {
-        auth:{
-          persistSession:true,
-          autoRefreshToken:true,
-          detectSessionInUrl:true
-        }
-      }
-    );
-
-    const {data,error} = await supabaseClient.auth.getSession();
-    if(error) throw error;
-
-    showAccount(data.session ? data.session.user : null);
-
-    supabaseClient.auth.onAuthStateChange((_event,session)=>{
-      showAccount(session ? session.user : null);
-      if(session) loadMemories();
-    });
-
-    if(data.session) await loadMemories();
-  }catch(error){
-    setAuthStatus("Error de conexión de cuenta: " + error.message);
-  }
-}
-
-// MEMORIA PERSONAL
 async function loadMemories(){
-  if(!currentUser || !supabaseClient){
-    memoryItems = [];
-    renderMemory();
-    return;
-  }
-
+  if(!currentUser || !supabaseClient){ memoryItems = []; renderMemory(); return; }
   $("memoryStatus").textContent = "CARGANDO TUS RECUERDOS...";
-
-  try{
-    const {data,error} = await supabaseClient
-      .from("genesis_memories")
+  try {
+    const {data, error} = await supabaseClient.from("genesis_memories")
       .select("id,content,created_at,updated_at")
-      .eq("user_id",currentUser.id)
-      .order("created_at",{ascending:false});
-
+      .eq("user_id", currentUser.id)
+      .order("created_at", {ascending:false});
     if(error) throw error;
     memoryItems = data || [];
     renderMemory();
-  }catch(error){
-    $("memoryStatus").textContent = "Error al cargar recuerdos: " + error.message;
-  }
+  } catch(error){ $("memoryStatus").textContent = "Error al cargar recuerdos: " + error.message; }
 }
-
 function renderMemory(){
   const list = $("memoryList");
   list.innerHTML = "";
-
   if(!currentUser){
     $("memoryStatus").textContent = "INICIÁ SESIÓN PARA USAR LA MEMORIA EN LA NUBE";
     return;
   }
-
   $("memoryStatus").textContent = memoryItems.length
-    ? "✓ " + memoryItems.length + " RECUERDO(S) GUARDADO(S)"
-    : "TODAVÍA NO HAY RECUERDOS GUARDADOS";
-
-  memoryItems.forEach(item=>{
+    ? "✓ " + memoryItems.length + " RECUERDO(S) GUARDADO(S) EN TU CUENTA"
+    : "TODAVÍA NO HAY RECUERDOS GUARDADOS EN TU CUENTA";
+  memoryItems.forEach(item => {
     const card = document.createElement("div");
     card.className = "memory-card";
-
     const p = document.createElement("p");
     p.textContent = item.content;
-
     const small = document.createElement("small");
-    small.textContent = "Guardado: " +
-      new Date(item.created_at).toLocaleString("es-AR");
-
+    small.textContent = "Guardado: " + new Date(item.created_at).toLocaleString("es-AR");
     const edit = document.createElement("button");
     edit.className = "secondary small-btn";
     edit.textContent = "EDITAR";
-    edit.addEventListener("click",()=>editMemory(item));
-
+    edit.addEventListener("click", () => editMemory(item));
     const del = document.createElement("button");
     del.className = "danger small-btn";
     del.textContent = "BORRAR";
-    del.addEventListener("click",()=>deleteMemory(item.id));
-
-    card.append(p,small,edit,del);
+    del.addEventListener("click", () => deleteMemory(item.id));
+    card.append(p, small, edit, del);
     list.appendChild(card);
   });
 }
-
 async function saveMemory(){
-  if(!currentUser){
-    $("memoryStatus").textContent = "Primero iniciá sesión.";
-    return;
-  }
-
-  const content = $("memoryInput").value.trim();
-  if(!content){
-    $("memoryStatus").textContent = "Escribí un recuerdo antes de guardarlo.";
-    return;
-  }
-
+  if(!supabaseClient){ $("memoryStatus").textContent = "La conexión de memoria no está disponible."; return; }
+  if(!currentUser){ $("memoryStatus").textContent = "Primero iniciá sesión para guardar recuerdos."; return; }
+  const content = memoryInput.value.trim();
+  if(!content){ $("memoryStatus").textContent = "Escribí un recuerdo antes de guardarlo."; return; }
   $("saveMemory").disabled = true;
-
-  try{
-    const {error} = await supabaseClient
-      .from("genesis_memories")
-      .insert({user_id:currentUser.id,content});
-
+  try {
+    const {error} = await supabaseClient.from("genesis_memories").insert({user_id:currentUser.id, content});
     if(error) throw error;
-
-    $("memoryInput").value = "";
+    memoryInput.value = "";
     await loadMemories();
-    setStatus("Recuerdo guardado en tu cuenta.");
-  }catch(error){
-    $("memoryStatus").textContent = "No se pudo guardar: " + error.message;
-  }finally{
-    $("saveMemory").disabled = false;
-  }
+    setStatus("Recuerdo guardado en tu cuenta de GENESIS IA.");
+  } catch(error){ $("memoryStatus").textContent = "No se pudo guardar: " + error.message; }
+  finally { $("saveMemory").disabled = false; }
 }
-
 async function editMemory(item){
-  const updated = prompt("Modificá este recuerdo:",item.content);
+  const updated = prompt("Modificá este recuerdo:", item.content);
   if(updated === null) return;
-
-  if(!updated.trim()){
-    alert("El recuerdo no puede quedar vacío.");
-    return;
-  }
-
-  try{
-    const {error} = await supabaseClient
-      .from("genesis_memories")
-      .update({
-        content:updated.trim(),
-        updated_at:new Date().toISOString()
-      })
-      .eq("id",item.id)
-      .eq("user_id",currentUser.id);
-
+  if(!updated.trim()){ alert("El recuerdo no puede quedar vacío."); return; }
+  try {
+    const {error} = await supabaseClient.from("genesis_memories")
+      .update({content:updated.trim(), updated_at:new Date().toISOString()})
+      .eq("id", item.id).eq("user_id", currentUser.id);
     if(error) throw error;
     await loadMemories();
-  }catch(error){
-    alert("No se pudo modificar: " + error.message);
-  }
+  } catch(error){ alert("No se pudo modificar: " + error.message); }
 }
-
 async function deleteMemory(id){
   if(!confirm("¿Querés borrar este recuerdo de tu cuenta?")) return;
-
-  try{
-    const {error} = await supabaseClient
-      .from("genesis_memories")
-      .delete()
-      .eq("id",id)
-      .eq("user_id",currentUser.id);
-
+  try {
+    const {error} = await supabaseClient.from("genesis_memories")
+      .delete().eq("id", id).eq("user_id", currentUser.id);
     if(error) throw error;
     await loadMemories();
-  }catch(error){
-    alert("No se pudo borrar: " + error.message);
-  }
+  } catch(error){ alert("No se pudo borrar: " + error.message); }
 }
-
 async function saveConversationAsMemory(){
-  if(!currentUser){
-    $("memoryStatus").textContent = "Iniciá sesión para guardar esta conversación.";
-    return;
-  }
-
+  if(!currentUser){ $("memoryStatus").textContent = "Iniciá sesión para guardar esta conversación."; return; }
   const recent = messages.slice(-12);
-  if(!recent.length) return;
-
-  const summary = "Conversación guardada en GENESIS IA:\n" +
-    recent.map(item =>
-      (item.role === "user" ? "Usuario" : "GENESIS IA") +
-      ": " + item.content
-    ).join("\n").slice(0,7000);
-
+  if(!recent.length){ $("memoryStatus").textContent = "Todavía no hay conversación para guardar."; return; }
+  const summary = "Registro de conversación guardado en GENESIS IA:\n" +
+    recent.map(item => (item.role === "user" ? "Usuario" : "GENESIS IA") + ": " + item.content).join("\n").slice(0,7000);
   $("saveConversationMemory").disabled = true;
-
-  try{
-    const {error} = await supabaseClient
-      .from("genesis_memories")
-      .insert({user_id:currentUser.id,content:summary});
-
+  try {
+    const {error} = await supabaseClient.from("genesis_memories").insert({user_id:currentUser.id, content:summary});
     if(error) throw error;
     await loadMemories();
     setStatus("Conversación guardada en tu memoria personal.");
-  }catch(error){
-    $("memoryStatus").textContent = "No se pudo guardar: " + error.message;
-  }finally{
-    $("saveConversationMemory").disabled = false;
-  }
+  } catch(error){ $("memoryStatus").textContent = "No se pudo guardar: " + error.message; }
+  finally { $("saveConversationMemory").disabled = false; }
 }
 
-// CONEXIÓN CON RENDER
 async function readJSON(response){
   const raw = await response.text();
   let data;
-
-  try{
-    data = raw ? JSON.parse(raw) : {};
-  }catch(error){
-    throw new Error("El servidor devolvió una respuesta inválida.");
-  }
-
+  try { data = raw ? JSON.parse(raw) : {}; }
+  catch(error){ throw new Error("El servidor devolvió una respuesta inválida. Revisá el servicio de Render."); }
   if(!response.ok){
-    const detail = Array.isArray(data.details)
-      ? data.details.join(" | ")
-      : "";
-    throw new Error(
-      [data.error || data.message || ("Error HTTP " + response.status),detail]
-      .filter(Boolean).join(" — ")
-    );
+    const detail = Array.isArray(data.details) ? data.details.join(" | ") : "";
+    throw new Error([data.error || data.message || ("Error HTTP " + response.status), detail].filter(Boolean).join(" — "));
   }
-
   return data;
 }
-
 async function checkServer(){
-  try{
-    const response = await fetch(API_BASE + "/health",{
-      headers:{Accept:"application/json"}
-    });
+  try {
+    const response = await fetch(API_BASE + "/health", {headers:{Accept:"application/json"}});
     const data = await readJSON(response);
-
-    $("health").textContent = data.status === "ok"
-      ? "● SERVIDOR CONECTADO · " +
-        ((data.providers || []).join(" + ") || "SIN IA CONFIGURADA")
+    health.textContent = data.status === "ok"
+      ? "● SERVIDOR CONECTADO · " + ((data.providers || []).join(" + ") || "SIN IA CONFIGURADA")
       : "● SERVIDOR ACTIVO";
-
-    if(!data.aiConfigured){
-      setStatus("El servidor está activo, pero falta configurar una clave de IA en Render.");
-    }else{
-      setStatus("Servidor conectado. GENESIS IA está lista para probar.");
-    }
-  }catch(error){
-    $("health").textContent = "● NO SE PUDO CONECTAR CON EL SERVIDOR";
+    if(!data.aiConfigured) setStatus("El servidor está activo, pero falta configurar al menos una clave de IA en Render.");
+    else setStatus("Servidor conectado. GENESIS IA está lista para probar.");
+  } catch(error){
+    health.textContent = "● NO SE PUDO CONECTAR CON EL SERVIDOR";
     setStatus("Error de conexión: " + error.message);
   }
 }
-
 async function loadProviders(){
-  try{
-    const response = await fetch(API_BASE + "/api/providers",{
-      headers:{Accept:"application/json"}
-    });
+  try {
+    const response = await fetch(API_BASE + "/api/providers", {headers:{Accept:"application/json"}});
     const data = await readJSON(response);
-
-    const available = (data.providers || [])
-      .filter(item=>item.available && item.id !== "auto");
-
+    const available = (data.providers || []).filter(item => item.available && item.id !== "auto");
     providerSelect.innerHTML = "";
-
     const automatic = document.createElement("option");
     automatic.value = "auto";
     automatic.textContent = "AUTOMÁTICO · MEJOR DISPONIBLE";
     providerSelect.appendChild(automatic);
-
-    available.forEach(item=>{
+    available.forEach(item => {
       const option = document.createElement("option");
       option.value = item.id;
       option.textContent = String(item.name || item.id).toUpperCase();
       providerSelect.appendChild(option);
     });
-
-    if(!available.length){
-      automatic.textContent = "AUTOMÁTICO · SERVIDOR SIN IA CONFIGURADA";
-    }
-  }catch(error){
-    providerSelect.innerHTML =
-      '<option value="auto">AUTOMÁTICO · REVISAR SERVIDOR</option>';
+    if(!available.length) automatic.textContent = "AUTOMÁTICO · SERVIDOR SIN IA CONFIGURADA";
+  } catch(error){
+    providerSelect.innerHTML = '<option value="auto">AUTOMÁTICO · REVISAR SERVIDOR</option>';
     setStatus("No se pudieron cargar los proveedores: " + error.message);
   }
 }
 
-// ENVÍO DE MENSAJES
 async function sendMessage(text){
-  const cleanText = String(text || "").trim();
-  if(!cleanText) return;
-
+  const outgoing = [...messages, {role:"user", content:text}].slice(-20);
   sendButton.disabled = true;
   sendButton.textContent = "GENESIS ESTÁ RESPONDIENDO...";
-
-  const outgoing = [
-    ...messages,
-    {role:"user",content:cleanText}
-  ].slice(-20);
-
   setStatus("Enviando mensaje a la inteligencia artificial...");
-
-  try{
-    const response = await fetch(API_BASE + "/api/chat",{
+  try {
+    const response = await fetch(API_BASE + "/api/chat", {
       method:"POST",
-      headers:{
-        "Content-Type":"application/json",
-        "Accept":"application/json"
-      },
-      body:JSON.stringify({
-        messages:outgoing,
-        provider:providerSelect.value || "auto"
-      })
+      headers:{"Content-Type":"application/json", "Accept":"application/json"},
+      body:JSON.stringify({messages:outgoing, provider:providerSelect.value || "auto"})
     });
-
     const data = await readJSON(response);
-
-    if(!data.reply || typeof data.reply !== "string"){
-      throw new Error("El servidor no devolvió una respuesta de texto.");
-    }
-
-    messages.push({role:"user",content:cleanText});
-    messages.push({role:"assistant",content:data.reply});
+    if(!data.reply || typeof data.reply !== "string") throw new Error("El servidor no devolvió una respuesta de texto.");
+    messages.push({role:"user", content:text});
+    messages.push({role:"assistant", content:data.reply});
     messages = messages.slice(-100);
-
-    addMessage("user",cleanText);
-    addMessage("assistant",data.reply);
+    addMessage("user", text);
+    addMessage("assistant", data.reply);
     saveHistory();
     updateHistoryInfo();
-
-    setStatus("Respuesta recibida · " +
-      (data.providerName || data.provider || "GENESIS IA"));
-
+    setStatus("Respuesta recibida · " + (data.providerName || data.provider || "GENESIS IA"));
     speakText(data.reply);
-  }catch(error){
-    messages.push({role:"user",content:cleanText});
-    addMessage("user",cleanText);
+  } catch(error){
+    messages.push({role:"user", content:text});
+    addMessage("user", text);
     saveHistory();
     updateHistoryInfo();
     setStatus("No se pudo obtener respuesta: " + error.message);
-  }finally{
+  } finally {
     sendButton.disabled = false;
     sendButton.textContent = "✧ ENVIAR MENSAJE";
   }
 }
 
-$("form").addEventListener("submit",async event=>{
-  event.preventDefault();
-  const text = input.value.trim();
-  if(!text) return;
-
-  input.value = "";
-  await sendMessage(text);
-});
-
-// VOZ Y MICRÓFONO
 function speakText(text){
   if(!("speechSynthesis" in window)) return;
-
   window.speechSynthesis.cancel();
-
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "es-AR";
   utterance.rate = 1;
   utterance.pitch = 1;
-
   window.speechSynthesis.speak(utterance);
 }
-
 function setupSpeech(){
-  const SpeechRecognition =
-    window.SpeechRecognition || window.webkitSpeechRecognition;
-
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mic = $("micButton");
-
   if(!SpeechRecognition){
-    speechSupported = false;
-    mic.textContent = "🎙️
+    mic.disabled = true;
+    mic.textContent = "🎙️ VOZ NO DISPONIBLE";
+    return;
+  }
+  recognition = new SpeechRecognition();
+  recognition.lang = "es-AR";
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.onresult = event => {
+    const spoken = event.results && event.results[0] && event.results[0][0]
+      ? event.results[0][0].transcript : "";
+    if(spoken){ input.value = (input.value ? input.value + " " : "") + spoken; input.focus(); }
+  };
+  recognition.onerror = event => {
+    setStatus("No se pudo reconocer la voz: " + (event.error || "intentá nuevamente"));
+    mic.disabled = false;
+  };
+  recognition.onend = () => { mic.disabled = false; mic.textContent = "🎙️ HABLAR"; };
+  mic.addEventListener("click", () => {
+    try { mic.disabled = true; mic.textContent = "ESCUCHANDO..."; recognition.start(); }
+    catch(error){ mic.disabled = false; setStatus("El micrófono ya está activo o no
+
+                                                  $("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const text = input.value.trim();
+  if(!text || sendButton.disabled) return;
+  input.value = "";
+  await sendMessage(text);
+});
+$("signUp").addEventListener("click", signUp);
+$("signIn").addEventListener("click", signIn);
+$("signOut").addEventListener("click", signOut);
+$("saveMemory").addEventListener("click", saveMemory);
+$("saveConversationMemory").addEventListener("click", saveConversationAsMemory);
+
+$("saveChat").addEventListener("click", () => {
+  if(!messages.length){ setStatus("Todavía no hay mensajes para guardar."); return; }
+  saveHistory();
+  setStatus("Conversación guardada en este dispositivo.");
+});
+$("exportChat").addEventListener("click", () => {
+  const content = messages.map(item =>
+    (item.role === "user" ? "USUARIO" : "GENESIS IA") + ":\n" + item.content
+  ).join("\n\n");
+  if(!content){ setStatus("No hay conversación para exportar."); return; }
+  const blob = new Blob([content], {type:"text/plain;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "GENESIS_IA_conversacion.txt";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  setStatus("Conversación exportada.");
+});
+$("clearHistory").addEventListener("click", () => {
+  if(!confirm("¿Querés borrar el historial de esta cuenta en este dispositivo?")) return;
+  messages = [];
+  box.innerHTML = "";
+  writeStorage(historyKey(), "[]");
+  updateHistoryInfo();
+  setStatus("Historial borrado.");
+});
+$("stopVoice").addEventListener("click", () => {
+  if("speechSynthesis" in window) window.speechSynthesis.cancel();
+  setStatus("Voz detenida.");
+});
+
+async function initializeGenesis(){
+  loadHistory();
+  setupSpeech();
+
+  try {
+    if(!window.supabase || typeof window.supabase.createClient !== "function"){
+      throw new Error("No se pudo cargar la biblioteca de Supabase.");
+    }
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const {data, error} = await supabaseClient.auth.getSession();
+    if(error) throw error;
+    showAccount(data.session ? data.session.user : null);
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      showAccount(session ? session.user : null);
+      if(session) loadMemories();
+    });
+    if(data.session) await loadMemories();
+  } catch(error){
+    setAuthStatus("Memoria personal no disponible: " + error.message);
+  }
+
+  await Promise.all([checkServer(), loadProviders()]);
+}
+
+initializeGenesis();
+</script>
+</body>
+</html>
+
