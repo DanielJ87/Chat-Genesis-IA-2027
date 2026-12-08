@@ -1,484 +1,361 @@
 
 import express from "express";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-const PORT = Number(process.env.PORT || 10000);
-const VERSION = "4.0.0";
-const TIMEOUT_MS = 30000;
+const PORT = process.env.PORT || 10000;
 
-// CORS: permite la comunicación desde GitHub Pages y la aplicación Android.
-const ALLOWED_ORIGINS = new Set([
+const KEYS = {
+  gemini: process.env.GEMINI_API_KEY,
+  groq: process.env.GROQ_API_KEY,
+  openrouter: process.env.OPENROUTER_API_KEY,
+  openai: process.env.OPENAI_API_KEY,
+  anthropic: process.env.ANTHROPIC_API_KEY,
+  deepseek: process.env.DEEPSEEK_API_KEY,
+  mistral: process.env.MISTRAL_API_KEY
+};
+
+const MODELS = {
+  gemini: process.env.GEMINI_MODEL || "gemini-4-hydrogen",
+  groq: process.env.GROQ_MODEL || "",
+  openrouter: process.env.OPENROUTER_MODEL || "openrouter/free",
+  openai: process.env.OPENAI_MODEL || "gpt-4.1-mini",
+  anthropic: process.env.ANTHROPIC_MODEL || "claude-3-5-haiku-latest",
+  deepseek: process.env.DEEPSEEK_MODEL || "deepseek-chat",
+  mistral: process.env.MISTRAL_MODEL || "mistral-small-latest"
+};
+
+// CORS: permite la comunicación con GitHub Pages y Render.
+const allowedOrigins = new Set([
   "https://danielj87.github.io",
-  "https://chat-g-nesis-ia-5.onrender.com",
-  "capacitor://localhost",
-  "https://localhost",
-  "http://localhost",
-  "ionic://localhost"
+  "https://chat-g-nesis-ia-5.onrender.com"
 ]);
 
-app.disable("x-powered-by");
-
-// CORS debe ejecutarse antes de las rutas y del resto del middleware.
 app.use((req, res, next) => {
   const origin = req.headers.origin;
 
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (origin && allowedOrigins.has(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-    res.setHeader("Access-Control-Max-Age", "86400");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept");
   }
 
-  if (req.method === "OPTIONS") {
-    if (origin && !ALLOWED_ORIGINS.has(origin)) {
-      return res.sendStatus(403);
-    }
-    return res.sendStatus(204);
-  }
-
+  if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
 
-app.use(express.json({ limit: "1mb" }));
-app.use(express.static(__dirname, { index: false, maxAge: "1h" }));
+app.use(express.json({ limit: "2mb" }));
+app.use(express.static(process.cwd(), { index: false }));
 
-function key(value) {
-  const cleaned = String(value ?? "").trim().replace(/^["']|["']$/g, "").trim();
-  return cleaned || "";
+app.get("/", (_req, res) =>
+  res.sendFile(path.join(process.cwd(), "index.html"))
+);
+
+app.get("/manifest.webmanifest", (_req, res) => {
+  res.type("application/manifest+json").sendFile(
+    path.join(process.cwd(), "manifest.webmanifest")
+  );
+});
+
+app.get("/service-worker.js", (_req, res) => {
+  res.type("application/javascript")
+    .set("Cache-Control", "no-cache")
+    .sendFile(path.join(process.cwd(), "service-worker.js"));
+});
+
+function configuredProviders() {
+  return Object.keys(KEYS).filter(
+    name => Boolean(KEYS[name]) &&
+    (name !== "groq" || Boolean(MODELS.groq))
+  );
 }
 
-const PROVIDERS = {
-  groq: {
-    name: "Groq",
-    key: key(process.env.GROQ_API_KEY),
-    model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
-    endpoint: "https://api.groq.com/openai/v1/chat/completions",
-    modelsEndpoint: "https://api.groq.com/openai/v1/models",
-    kind: "openai"
-  },
-  gemini: {
-    name: "Gemini",
-    key: key(process.env.GEMINI_API_KEY),
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-    endpoint: "https://generativelanguage.googleapis.com/v1beta",
-    kind: "gemini"
-  },
-  openai: {
-    name: "OpenAI",
-    key: key(process.env.OPENAI_API_KEY),
-    model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
-    endpoint: "https://api.openai.com/v1/chat/completions",
-    modelsEndpoint: "https://api.openai.com/v1/models",
-    kind: "openai"
-  },
-  anthropic: {
-    name: "Claude",
-    key: key(process.env.ANTHROPIC_API_KEY),
-    model: process.env.ANTHROPIC_MODEL || "claude-3-5-haiku-latest",
-    endpoint: "https://api.anthropic.com/v1/messages",
-    kind: "anthropic"
-  },
-  openrouter: {
-    name: "OpenRouter",
-    key: key(process.env.OPENROUTER_API_KEY),
-    model: process.env.OPENROUTER_MODEL || "openrouter/auto",
-    endpoint: "https://openrouter.ai/api/v1/chat/completions",
-    modelsEndpoint: "https://openrouter.ai/api/v1/models",
-    kind: "openai"
-  },
-  deepseek: {
-    name: "DeepSeek",
-    key: key(process.env.DEEPSEEK_API_KEY),
-    model: process.env.DEEPSEEK_MODEL || "deepseek-chat",
-    endpoint: "https://api.deepseek.com/chat/completions",
-    modelsEndpoint: "https://api.deepseek.com/models",
-    kind: "openai"
-  },
-  mistral: {
-    name: "Mistral",
-    key: key(process.env.MISTRAL_API_KEY),
-    model: process.env.MISTRAL_MODEL || "mistral-small-latest",
-    endpoint: "https://api.mistral.ai/v1/chat/completions",
-    modelsEndpoint: "https://api.mistral.ai/v1/models",
-    kind: "openai"
-  }
-};
+function providerLabel(name) {
+  return ({
+    gemini: "Gemini",
+    groq: "Groq",
+    openrouter: "OpenRouter",
+    openai: "OpenAI",
+    anthropic: "Claude",
+    deepseek: "DeepSeek",
+    mistral: "Mistral"
+  })[name] || name;
+}
 
-const AUTO_ORDER = ["groq", "gemini", "openai", "anthropic", "openrouter", "deepseek", "mistral"];
+function cleanMessages(input) {
+  if (!Array.isArray(input)) return [];
 
-const SYSTEM_PROMPT =
-  "Sos GENESIS IA, un asistente personal. Respondé en español claro y natural. " +
-  "Sé útil, preciso y honesto. No inventes datos, fuentes ni capacidades.";
+  return input
+    .filter(m => m && ["user", "assistant"].includes(m.role))
+    .slice(-20)
+    .map(m => ({
+      role: m.role,
+      content: String(m.content || "").slice(0, 8000)
+    }))
+    .filter(m => m.content.trim());
+}
 
-async function fetchJson(url, options = {}) {
-  const response = await fetch(url, {
-    ...options,
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  });
+function systemPrompt() {
+  return "Sos GENESIS IA, un asistente personal inteligente. Respondé en español claro y natural. Sé útil, honesto y preciso. Si no sabés algo, decilo; no inventes datos, fuentes ni capacidades.";
+}
 
+async function readJson(response) {
   const raw = await response.text();
-  let data = {};
+  let data;
 
   try {
     data = raw ? JSON.parse(raw) : {};
   } catch {
-    throw new Error(`El proveedor devolvió una respuesta no válida (HTTP ${response.status}).`);
+    throw new Error(
+      `El proveedor devolvió una respuesta no válida (HTTP ${response.status}).`
+    );
   }
 
   if (!response.ok) {
-    const detail = data?.error?.message || data?.message ||
-      (typeof data?.error === "string" ? data.error : "") ||
-      `Error HTTP ${response.status}`;
-
-    throw new Error(`${detail} [HTTP ${response.status}]`);
+    throw new Error(
+      data?.error?.message ||
+      data?.error ||
+      `Error del proveedor: HTTP ${response.status}`
+    );
   }
 
   return data;
 }
 
-function messagesFrom(input) {
-  if (!Array.isArray(input)) return [];
-
-  return input
-    .filter(item => item && ["user", "assistant"].includes(item.role))
-    .slice(-24)
-    .map(item => ({
-      role: item.role,
-      content: String(item.content ?? "").trim().slice(0, 10000)
-    }))
-    .filter(item => item.content.length > 0);
-}
-
-async function verifyProvider(id) {
-  const p = PROVIDERS[id];
-
-  if (!p.key) {
-    return {
-      configured: false,
-      connected: false,
-      status: "not_configured"
-    };
-  }
-
-  if (p.kind === "anthropic") {
-    return {
-      configured: true,
-      connected: null,
-      status: "key_loaded_not_tested"
-    };
-  }
-
-  try {
-    if (p.kind === "gemini") {
-      await fetchJson(`${p.endpoint}/models?pageSize=1`, {
-        headers: { "x-goog-api-key": p.key }
-      });
-    } else {
-      await fetchJson(p.modelsEndpoint, {
-        headers: { Authorization: `Bearer ${p.key}` }
-      });
-    }
-
-    return {
-      configured: true,
-      connected: true,
-      status: "connected"
-    };
-  } catch (error) {
-    return {
-      configured: true,
-      connected: false,
-      status: "connection_error",
-      error: error.message
-    };
-  }
-}
-
-async function callOpenAICompatible(id, messages) {
-  const p = PROVIDERS[id];
-
-  const headers = {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${p.key}`
-  };
-
-  if (id === "openrouter") {
-    headers["HTTP-Referer"] =
-      process.env.APP_URL || "https://chat-g-nesis-ia-5.onrender.com";
-    headers["X-Title"] = "GENESIS IA";
-  }
-
-  const data = await fetchJson(p.endpoint, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      model: p.model,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        ...messages
-      ],
-      stream: false,
-      max_tokens: 1400
-    })
-  });
-
-  const content = data?.choices?.[0]?.message?.content;
-
-  if (!content) {
-    throw new Error(`${p.name} no devolvió texto.`);
-  }
-
-  return typeof content === "string"
-    ? content
-    : content.map(part => part.text || "").join("");
-}
-
 async function callGemini(messages) {
-  const p = PROVIDERS.gemini;
+  const conversation = messages
+    .map(m => `${m.role === "assistant" ? "GENESIS IA" : "Usuario"}: ${m.content}`)
+    .join("\n\n");
 
-  const contents = messages.map(message => ({
-    role: message.role === "assistant" ? "model" : "user",
-    parts: [{ text: message.content }]
-  }));
-
-  const data = await fetchJson(
-    `${p.endpoint}/models/${encodeURIComponent(p.model)}:generateContent`,
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/interactions",
     {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-goog-api-key": p.key
+        "x-goog-api-key": KEYS.gemini
       },
       body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: SYSTEM_PROMPT }]
-        },
-        contents,
-        generationConfig: {
-          maxOutputTokens: 1400
-        }
+        model: MODELS.gemini,
+        input: `${systemPrompt()}\n\nConversación:\n${conversation}`
       })
     }
   );
 
-  const text = data?.candidates?.[0]?.content?.parts
-    ?.map(part => part.text || "")
-    .join("")
-    .trim();
+  const data = await readJson(response);
 
-  if (!text) {
-    throw new Error(
-      data?.promptFeedback?.blockReason || "Gemini no devolvió texto."
-    );
-  }
+  const reply = data.output_text ||
+    (data.steps || [])
+      .filter(s => s.type === "model_output")
+      .flatMap(s => s.content || [])
+      .filter(c => c.type === "text")
+      .map(c => c.text || "")
+      .join("\n");
 
-  return text;
+  if (!reply) throw new Error("Gemini no devolvió texto.");
+  return reply;
 }
 
-async function callAnthropic(messages) {
-  const p = PROVIDERS.anthropic;
+async function callOpenAICompatible(name, messages) {
+  const endpoints = {
+    groq: "https://api.groq.com/openai/v1/chat/completions",
+    openrouter: "https://openrouter.ai/api/v1/chat/completions",
+    openai: "https://api.openai.com/v1/chat/completions",
+    deepseek: "https://api.deepseek.com/chat/completions",
+    mistral: "https://api.mistral.ai/v1/chat/completions"
+  };
 
-  const data = await fetchJson(p.endpoint, {
+  const response = await fetch(endpoints[name], {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": p.key,
+      Authorization: `Bearer ${KEYS[name]}`,
+      ...(name === "openrouter" ? {
+        "HTTP-Referer": process.env.APP_URL || "https://genesis-ia.onrender.com",
+        "X-Title": "GENESIS IA"
+      } : {})
+    },
+    body: JSON.stringify({
+      model: MODELS[name],
+      messages: [
+        { role: "system", content: systemPrompt() },
+        ...messages
+      ],
+      stream: false
+    })
+  });
+
+  const data = await readJson(response);
+  const reply = data.choices?.[0]?.message?.content;
+
+  if (!reply) {
+    throw new Error(`${providerLabel(name)} no devolvió texto.`);
+  }
+
+  return typeof reply === "string" ? reply : JSON.stringify(reply);
+}
+
+async function callClaude(messages) {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": KEYS.anthropic,
       "anthropic-version": "2023-06-01"
     },
     body: JSON.stringify({
-      model: p.model,
-      max_tokens: 1400,
-      system: SYSTEM_PROMPT,
+      model: MODELS.anthropic,
+      max_tokens: 1200,
+      system: systemPrompt(),
       messages
     })
   });
 
-  const text = (data.content || [])
-    .filter(part => part.type === "text")
-    .map(part => part.text)
-    .join("\n")
-    .trim();
+  const data = await readJson(response);
+  const reply = (data.content || [])
+    .filter(x => x.type === "text")
+    .map(x => x.text)
+    .join("\n");
 
-  if (!text) {
-    throw new Error("Claude no devolvió texto.");
-  }
-
-  return text;
+  if (!reply) throw new Error("Claude no devolvió texto.");
+  return reply;
 }
 
-async function runProvider(id, messages) {
-  const p = PROVIDERS[id];
-
-  if (!p?.key) {
-    throw new Error(
-      `${p?.name || id} no tiene una clave configurada en Render.`
-    );
+async function runProvider(name, messages) {
+  if (!KEYS[name]) {
+    throw new Error(`${providerLabel(name)} no está configurado en Render.`);
   }
 
-  if (p.kind === "gemini") return callGemini(messages);
-  if (p.kind === "anthropic") return callAnthropic(messages);
+  if (name === "gemini") return callGemini(messages);
+  if (name === "anthropic") return callClaude(messages);
 
-  return callOpenAICompatible(id, messages);
+  return callOpenAICompatible(name, messages);
 }
-
-app.get("/", (_req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"));
-});
-
-app.get("/manifest.webmanifest", (_req, res) =>
-  res.type("application/manifest+json")
-    .sendFile(path.join(__dirname, "manifest.webmanifest"))
-);
-
-app.get("/service-worker.js", (_req, res) =>
-  res.set("Cache-Control", "no-cache")
-    .type("application/javascript")
-    .sendFile(path.join(__dirname, "service-worker.js"))
-);
 
 app.get("/health", (_req, res) => {
-  const configured = Object.keys(PROVIDERS)
-    .filter(id => Boolean(PROVIDERS[id].key));
-
   res.json({
     status: "ok",
     service: "GENESIS IA",
-    version: VERSION,
-    aiConfigured: configured.length > 0,
-    providers: configured,
-    primary: "groq",
-    backup: "gemini"
+    version: "3.0.0-multi-ai",
+    aiConfigured: configuredProviders().length > 0,
+    providers: configuredProviders()
   });
 });
 
-app.get("/api/providers", async (_req, res) => {
-  const checks = await Promise.all(
-    Object.keys(PROVIDERS).map(async id => [
-      id,
-      await verifyProvider(id)
-    ])
-  );
-
-  const states = Object.fromEntries(checks);
-
-  const providers = [
-    {
-      id: "auto",
-      name: "Automático (respaldo entre proveedores)",
-      available: Object.values(PROVIDERS).some(p => Boolean(p.key)),
-      configured: Object.values(PROVIDERS).some(p => Boolean(p.key))
-    },
-    ...Object.keys(PROVIDERS).map(id => ({
-      id,
-      name: PROVIDERS[id].name,
-      model: PROVIDERS[id].model,
-      ...states[id],
-      available: states[id].configured
-    }))
-  ];
-
-  const preferred =
-    AUTO_ORDER.find(id => states[id].connected === true) ||
-    AUTO_ORDER.find(id => states[id].configured) ||
-    "offline";
+app.get("/api/providers", (_req, res) => {
+  const configured = configuredProviders();
 
   res.json({
-    version: VERSION,
-    default: preferred,
-    providers
+    default: configured.includes("gemini")
+      ? "gemini"
+      : configured[0] || "offline",
+    providers: [
+      { id: "auto", name: "Automático", available: configured.length > 0 },
+      ...Object.keys(KEYS).map(id => ({
+        id,
+        name: providerLabel(id),
+        available: configured.includes(id)
+      }))
+    ]
+  });
+});
+
+app.get("/api/date", (_req, res) => {
+  const now = new Date();
+
+  res.json({
+    iso: now.toISOString(),
+    date: new Intl.DateTimeFormat("es-AR", {
+      timeZone: "America/Argentina/Cordoba",
+      dateStyle: "full"
+    }).format(now),
+    time: new Intl.DateTimeFormat("es-AR", {
+      timeZone: "America/Argentina/Cordoba",
+      timeStyle: "medium"
+    }).format(now)
   });
 });
 
 app.get("/api/capabilities", (_req, res) => {
   res.json({
-    version: VERSION,
-    chat: "multi-provider",
-    providers: Object.keys(PROVIDERS),
-    offline: ["interfaz", "historial local"],
-    notes: "Las respuestas de IA requieren Internet y al menos una clave API válida."
+    chat: {
+      status: configuredProviders().length ? "configured" : "needs_api_key"
+    },
+    providers: configuredProviders(),
+    offline: {
+      status: "local_history_and_basic_interface"
+    },
+    images: {
+      status: "not_enabled_in_multi_ai_chat_build"
+    },
+    voice: {
+      status: "browser_speech_supported_when_available"
+    }
   });
 });
 
 app.post("/api/chat", async (req, res) => {
-  const messages = messagesFrom(req.body?.messages);
+  const messages = cleanMessages(req.body?.messages);
 
   if (!messages.length) {
     return res.status(400).json({
-      error: "Escribí un mensaje para comenzar."
+      error: "No recibí ningún mensaje válido."
     });
   }
 
   const requested = String(req.body?.provider || "auto").toLowerCase();
+  const configured = configuredProviders();
+
+  if (!configured.length) {
+    return res.status(503).json({
+      error: "No hay proveedores configurados. Agregá al menos GEMINI_API_KEY en Render."
+    });
+  }
+
   let order;
 
   if (requested === "auto") {
-    order = AUTO_ORDER.filter(id => PROVIDERS[id].key);
-  } else if (Object.hasOwn(PROVIDERS, requested)) {
-    if (!PROVIDERS[requested].key) {
+    order = ["gemini", "groq", "openrouter"]
+      .filter(p => configured.includes(p));
+
+    if (!order.length) order = configured.slice(0, 1);
+  } else {
+    if (!configured.includes(requested)) {
       return res.status(400).json({
-        error: `${PROVIDERS[requested].name} no está configurado. Agregá su clave en Render.`
+        error: `${providerLabel(requested)} no está configurado. Agregá su clave en Render para habilitarlo.`
       });
     }
 
     order = [requested];
-  } else {
-    return res.status(400).json({
-      error: "Proveedor desconocido."
-    });
-  }
-
-  if (!order.length) {
-    return res.status(503).json({
-      error: "No hay proveedores configurados. Cargá al menos una clave API en Render."
-    });
   }
 
   const errors = [];
 
-  for (const id of order) {
+  for (const provider of order) {
     try {
-      const reply = await runProvider(id, messages);
+      const reply = await runProvider(provider, messages);
 
       return res.json({
         reply,
-        provider: id,
-        providerName: PROVIDERS[id].name,
-        model: PROVIDERS[id].model,
-        fallback: requested === "auto" && id !== order[0]
+        provider,
+        providerName: providerLabel(provider),
+        model: MODELS[provider],
+        fallback: provider !== requested && requested !== "auto"
       });
     } catch (error) {
-      console.error(`GENESIS IA ${id}: ${error.message}`);
-      errors.push(`${PROVIDERS[id].name}: ${error.message}`);
-
-      if (requested !== "auto") break;
+      console.error(`GENESIS IA ${provider}:`, error.message);
+      errors.push(`${providerLabel(provider)}: ${error.message}`);
     }
   }
 
-  res.status(502).json({
-    error: requested === "auto"
-      ? "No se pudo obtener respuesta de ningún proveedor configurado."
-      : `No se pudo obtener respuesta de ${PROVIDERS[requested].name}.`,
+  return res.status(502).json({
+    error: "No se pudo obtener respuesta de las inteligencias configuradas.",
     details: errors
   });
 });
 
-app.use((error, _req, res, _next) => {
-  console.error("GENESIS IA error:", error);
-
-  res.status(500).json({
-    error: "Ocurrió un error interno en GENESIS IA."
-  });
-});
-
 app.listen(PORT, "0.0.0.0", () => {
-  const loaded = Object.keys(PROVIDERS)
-    .filter(id => PROVIDERS[id].key);
-
-  console.log(`GENESIS IA ${VERSION} activa en puerto ${PORT}`);
-  console.log("Claves cargadas:", loaded.join(", ") || "ninguna");
+  console.log(`GENESIS IA multi-IA escuchando en puerto ${PORT}`);
 });
-                  
+      
