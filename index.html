@@ -73,6 +73,7 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 </head>
 
 <body>
+
 <header>
 <h1>GENESIS IA</h1>
 <div class="subtitle">ADVANCED ARTIFICIAL INTELLIGENCE</div>
@@ -82,7 +83,10 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 
 <main>
 <div class="panel">
-<p class="connection" id="health">Conectando con el núcleo de GENESIS IA...</p>
+
+<p class="connection" id="health">
+Conectando con el núcleo de GENESIS IA...
+</p>
 
 <select id="provider">
 <option value="auto">AUTOMÁTICO · GROQ + GEMINI</option>
@@ -91,7 +95,9 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 </select>
 
 <div id="messages">
-<div class="msg bot">Saludos. Soy GENESIS IA, tu asistente inteligente. Mi sistema está preparado para ayudarte. ¿Qué deseas hacer hoy?</div>
+<div class="msg bot">
+Saludos. Soy GENESIS IA, tu asistente inteligente. Mi sistema está preparado para ayudarte. ¿Qué deseas hacer hoy?
+</div>
 </div>
 
 <form id="form">
@@ -100,79 +106,210 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 </form>
 
 <div id="status">Sistema preparado.</div>
+
 </div>
 </main>
 
 <footer>GENESIS IA · SISTEMA INTELIGENTE · 2027</footer>
 
 <script>
-const messages=[];
-const box=document.getElementById("messages");
-const status=document.getElementById("status");
-const input=document.getElementById("input");
-const btn=document.getElementById("send");
 
-function addMessage(role,content){
- const div=document.createElement("div");
- div.className="msg "+(role==="user"?"user":"bot");
- div.textContent=content;
+// =====================================
+// CONEXIÓN CON EL SERVIDOR DE GENESIS IA
+// =====================================
+
+const API_BASE = "https://chat-g-nesis-ia-5.onrender.com";
+
+const messages = [];
+
+const box = document.getElementById("messages");
+const status = document.getElementById("status");
+const input = document.getElementById("input");
+const btn = document.getElementById("send");
+const health = document.getElementById("health");
+const provider = document.getElementById("provider");
+
+// =====================================
+// MOSTRAR MENSAJES
+// =====================================
+
+function addMessage(role, content) {
+ const div = document.createElement("div");
+
+ div.className = "msg " + (role === "user" ? "user" : "bot");
+
+ div.textContent = content;
+
  box.appendChild(div);
- box.scrollTop=box.scrollHeight;
+ box.scrollTop = box.scrollHeight;
 }
 
-fetch("/health")
-.then(async r=>{
- if(!r.ok)throw new Error("Servidor no disponible");
- return r.json();
-})
-.then(d=>{
- const providers=(d.providers||[]).join(" + ");
- document.getElementById("health").textContent=
- d.status==="ok"?"● SISTEMA CONECTADO · "+providers:"● SERVIDOR ACTIVO";
-})
-.catch(()=>{
- document.getElementById("health").textContent="● NO SE PUDO VERIFICAR LA CONEXIÓN";
-});
+// =====================================
+// LEER RESPUESTAS DEL SERVIDOR
+// =====================================
 
-document.getElementById("form").addEventListener("submit",async e=>{
- e.preventDefault();
- const text=input.value.trim();
- if(!text||btn.disabled)return;
+async function readJSON(response) {
 
- messages.push({role:"user",content:text});
- addMessage("user",text);
- input.value="";
- btn.disabled=true;
- status.textContent="GENESIS IA está procesando tu mensaje...";
+ const text = await response.text();
 
- try{
-  const response=await fetch("/api/chat",{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({
-    provider:document.getElementById("provider").value,
-    messages:messages.slice(-20)
-   })
-  });
+ let data;
 
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.error||"Error del servidor");
-  if(!data.reply)throw new Error("El servidor no devolvió una respuesta");
+ try {
+  data = JSON.parse(text);
+ } catch (error) {
+  if (text.trim().startsWith("<")) {
+   throw new Error(
+    "El servidor devolvió una página HTML en lugar de JSON. Revisá la dirección del servidor y sus rutas."
+   );
+  }
 
-  messages.push({role:"assistant",content:data.reply});
-  addMessage("assistant",data.reply);
-  status.textContent="Respuesta recibida · "+(data.providerName||data.provider||"GENESIS IA");
-
- }catch(error){
-  messages.pop();
-  addMessage("assistant","No pude completar la respuesta. "+error.message);
-  status.textContent="Error de conexión. Intentá nuevamente.";
+  throw new Error("El servidor devolvió una respuesta inválida.");
  }
 
- btn.disabled=false;
+ if (!response.ok) {
+  throw new Error(
+   data.error || data.message || "Error HTTP " + response.status
+  );
+ }
+
+ return data;
+}
+
+// =====================================
+// COMPROBAR ESTADO DEL SERVIDOR
+// =====================================
+
+async function checkServer() {
+
+ health.textContent = "● CONECTANDO CON GENESIS IA...";
+
+ try {
+
+  const response = await fetch(API_BASE + "/health", {
+   method: "GET",
+   headers: {
+    "Accept": "application/json"
+   }
+  });
+
+  const data = await readJSON(response);
+
+  if (data.status === "ok") {
+
+   const providers = (data.providers || []).join(" + ");
+
+   health.textContent =
+    "● SISTEMA CONECTADO · " + providers;
+
+   status.textContent = "GENESIS IA está listo.";
+
+  } else {
+
+   health.textContent = "● SERVIDOR ACTIVO";
+
+  }
+
+ } catch (error) {
+
+  health.textContent = "● NO SE PUDO CONECTAR CON EL SERVIDOR";
+
+  status.textContent = error.message;
+
+ }
+
+}
+
+// =====================================
+// ENVIAR MENSAJES A LA INTELIGENCIA
+// =====================================
+
+document.getElementById("form").addEventListener("submit", async function(e) {
+
+ e.preventDefault();
+
+ const text = input.value.trim();
+
+ if (!text || btn.disabled) return;
+
+ messages.push({
+  role: "user",
+  content: text
+ });
+
+ addMessage("user", text);
+
+ input.value = "";
+
+ btn.disabled = true;
+
+ status.textContent = "GENESIS IA está procesando tu mensaje...";
+
+ try {
+
+  const response = await fetch(API_BASE + "/api/chat", {
+
+   method: "POST",
+
+   headers: {
+    "Content-Type": "application/json",
+    "Accept": "application/json"
+   },
+
+   body: JSON.stringify({
+
+    provider: provider.value,
+
+    messages: messages.slice(-20)
+
+   })
+
+  });
+
+  const data = await readJSON(response);
+
+  if (!data.reply) {
+
+   throw new Error(
+    data.error || "El servidor no devolvió una respuesta."
+   );
+
+  }
+
+  messages.push({
+   role: "assistant",
+   content: data.reply
+  });
+
+  addMessage("assistant", data.reply);
+
+  status.textContent =
+   "Respuesta recibida · " +
+   (data.providerName || data.provider || "GENESIS IA");
+
+ } catch (error) {
+
+  addMessage(
+   "assistant",
+   "No pude completar la respuesta. " + error.message
+  );
+
+  status.textContent = "Error de conexión. Intentá nuevamente.";
+
+ }
+
+ btn.disabled = false;
+
  input.focus();
+
 });
+
+// =====================================
+// INICIAR GENESIS IA
+// =====================================
+
+checkServer();
+
 </script>
+
 </body>
- </html>
- 
+</html>
