@@ -22,21 +22,21 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          
-
-      - name: Instalar dependencias
-        run: npm install
-
-      - name: Preparar Android
-        run: |
-          npm install @capacitor/android@6.2.1
-          npx cap sync android
 
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Crear proyecto Android
+        run: npx cap add android
+
+      - name: Sincronizar Android
+        run: npx cap sync android
 
       - name: Compilar APK
         run: |
@@ -49,4 +49,5 @@ jobs:
         with:
           name: GENESIS-IA-2027-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          
           
