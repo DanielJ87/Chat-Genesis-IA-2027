@@ -1,21 +1,25 @@
+
 {
   "name": "genesis-ia",
   "version": "4.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android"
   },
   "engines": {
     "node": ">=18.17.0"
   },
   "dependencies": {
     "@capacitor/core": "^6.2.1",
+    "@capacitor/android": "^6.2.1",
     "express": "^4.21.2"
   },
   "devDependencies": {
-    "@capacitor/android": "^6.2.1",
     "@capacitor/cli": "^6.2.1"
   }
 }
+
 
