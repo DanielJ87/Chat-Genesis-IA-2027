@@ -4,7 +4,7 @@ import path from "node:path";
 
 const app = express();
 const PORT = process.env.PORT || 10000;
-const VERSION = "4.4.0";
+const VERSION = "4.5.0";
 const APP_DIR = process.cwd();
 
 app.disable("x-powered-by");
