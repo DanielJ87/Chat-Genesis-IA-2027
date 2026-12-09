@@ -68,7 +68,35 @@ const allowedOrigins = new Set([
   "null"
 ]);
 
-app.use((req, res, next) => {
+
+app.use((error, _req, res, _next) => {
+  console.error("Error del servidor:", error);
+
+  if (error.type === "entity.parse.failed") {
+    return res.status(400).json({
+      success: false,
+      error: "El mensaje recibido no tiene un formato JSON válido."
+    });
+  }
+
+  return res.status(500).json({
+    success: false,
+    error: "Error interno del servidor.",
+    service: "GENESIS IA",
+    version: VERSION
+  });
+});
+
+// ==========================================
+// INICIAR SERVIDOR
+// ==========================================
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(
+    `GENESIS IA ${VERSION} funcionando en el puerto ${PORT}`
+  );
+});
+{
   const origin = req.headers.origin;
 
   if (origin && allowedOrigins.has(origin)) {
