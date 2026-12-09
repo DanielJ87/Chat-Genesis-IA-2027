@@ -804,5 +804,231 @@ async function initializeGenesis(){
 
 initializeGenesis();
 </script>
+
+<script>
+(function () {
+  "use strict";
+
+  const main = document.querySelector("main");
+  const principal = main && main.querySelector(".panel");
+
+  if (!main || !principal) {
+    console.error("No se encontró el panel principal de GENESIS IA.");
+    return;
+  }
+
+  principal.id = "genesisPrincipal";
+
+  // Actualizar versión visual
+  document.title = "GENESIS IA 4.5.0";
+
+  const subtitle = document.querySelector(".subtitle");
+  if (subtitle) {
+    subtitle.textContent = "ASISTENTE PERSONAL · VERSION 4.5.0";
+  }
+
+  const footer = document.querySelector("footer");
+  if (footer) {
+    footer.textContent = "GENESIS IA · EVOLUCIÓN · VERSION 4.5.0";
+  }
+
+  // Botón de acceso
+  const abrir = document.createElement("button");
+  abrir.type = "button";
+  abrir.textContent = "🧬 ENTRAR A EVOLUCIÓN 4.5";
+  abrir.id = "openEvolucion";
+
+  const health = document.getElementById("health");
+  if (health) {
+    health.insertAdjacentElement("afterend", abrir);
+  } else {
+    principal.prepend(abrir);
+  }
+
+  // Crear sección EVOLUCIÓN
+  const panel = document.createElement("section");
+  panel.id = "genesisEvolucion";
+  panel.className = "panel hidden";
+  panel.style.maxWidth = "760px";
+  panel.style.margin = "15px auto";
+
+  const titulo = document.createElement("h2");
+  titulo.textContent = "🧬 GENESIS IA · EVOLUCIÓN 4.5";
+  titulo.style.color = "#c7b8ff";
+  titulo.style.textAlign = "center";
+
+  const descripcion = document.createElement("p");
+  descripcion.className = "help";
+  descripcion.textContent =
+    "Tu espacio personal para crear proyectos, archivos y desarrollar ideas.";
+
+  const volver = document.createElement("button");
+  volver.type = "button";
+  volver.className = "secondary";
+  volver.textContent = "← VOLVER AL ASISTENTE PRINCIPAL";
+
+  volver.addEventListener("click", function () {
+    panel.classList.add("hidden");
+    principal.classList.remove("hidden");
+    window.scrollTo(0, 0);
+  });
+
+  const estado = document.createElement("div");
+  estado.id = "evoEstado";
+  estado.className = "memory-status";
+  estado.textContent = "CARGANDO EVOLUCIÓN...";
+
+  const contenido = document.createElement("div");
+  contenido.id = "evoContenido";
+
+  panel.append(titulo, descripcion, volver, estado, contenido);
+  principal.insertAdjacentElement("afterend", panel);
+
+  abrir.addEventListener("click", function () {
+    principal.classList.add("hidden");
+    panel.classList.remove("hidden");
+
+    if (window.GENESIS_EVOLUCION) {
+      window.GENESIS_EVOLUCION.iniciar();
+    }
+
+    window.scrollTo(0, 0);
+  });
+
+  // Cargar evolucion.js
+  const script = document.createElement("script");
+  script.src = "./evolucion.js";
+
+  script.onload = function () {
+    if (window.GENESIS_EVOLUCION) {
+      window.GENESIS_EVOLUCION.iniciar();
+      estado.textContent = "EVOLUCIÓN 4.5 LISTA";
+    } else {
+      estado.textContent = "No se pudo iniciar el módulo.";
+    }
+  };
+
+  script.onerror = function () {
+    estado.textContent =
+      "ERROR: No se pudo cargar evolucion.js";
+  };
+
+  document.body.appendChild(script);
+
+})();
+</script>
+
+<script>
+(function () {
+  "use strict";
+
+  const main = document.querySelector("main");
+  const principal = main && main.querySelector(".panel");
+
+  if (!main || !principal) {
+    console.error("No se encontró el panel principal de GENESIS IA.");
+    return;
+  }
+
+  principal.id = "genesisPrincipal";
+
+  // Actualizar versión visual
+  document.title = "GENESIS IA 4.5.0";
+
+  const subtitle = document.querySelector(".subtitle");
+  if (subtitle) {
+    subtitle.textContent = "ASISTENTE PERSONAL · VERSION 4.5.0";
+  }
+
+  const footer = document.querySelector("footer");
+  if (footer) {
+    footer.textContent = "GENESIS IA · EVOLUCIÓN · VERSION 4.5.0";
+  }
+
+  // Botón de acceso
+  const abrir = document.createElement("button");
+  abrir.type = "button";
+  abrir.textContent = "🧬 ENTRAR A EVOLUCIÓN 4.5";
+  abrir.id = "openEvolucion";
+
+  const health = document.getElementById("health");
+  if (health) {
+    health.insertAdjacentElement("afterend", abrir);
+  } else {
+    principal.prepend(abrir);
+  }
+
+  // Crear sección EVOLUCIÓN
+  const panel = document.createElement("section");
+  panel.id = "genesisEvolucion";
+  panel.className = "panel hidden";
+  panel.style.maxWidth = "760px";
+  panel.style.margin = "15px auto";
+
+  const titulo = document.createElement("h2");
+  titulo.textContent = "🧬 GENESIS IA · EVOLUCIÓN 4.5";
+  titulo.style.color = "#c7b8ff";
+  titulo.style.textAlign = "center";
+
+  const descripcion = document.createElement("p");
+  descripcion.className = "help";
+  descripcion.textContent =
+    "Tu espacio personal para crear proyectos, archivos y desarrollar ideas.";
+
+  const volver = document.createElement("button");
+  volver.type = "button";
+  volver.className = "secondary";
+  volver.textContent = "← VOLVER AL ASISTENTE PRINCIPAL";
+
+  volver.addEventListener("click", function () {
+    panel.classList.add("hidden");
+    principal.classList.remove("hidden");
+    window.scrollTo(0, 0);
+  });
+
+  const estado = document.createElement("div");
+  estado.id = "evoEstado";
+  estado.className = "memory-status";
+  estado.textContent = "CARGANDO EVOLUCIÓN...";
+
+  const contenido = document.createElement("div");
+  contenido.id = "evoContenido";
+
+  panel.append(titulo, descripcion, volver, estado, contenido);
+  principal.insertAdjacentElement("afterend", panel);
+
+  abrir.addEventListener("click", function () {
+    principal.classList.add("hidden");
+    panel.classList.remove("hidden");
+
+    if (window.GENESIS_EVOLUCION) {
+      window.GENESIS_EVOLUCION.iniciar();
+    }
+
+    window.scrollTo(0, 0);
+  });
+
+  // Cargar evolucion.js
+  const script = document.createElement("script");
+  script.src = "./evolucion.js";
+
+  script.onload = function () {
+    if (window.GENESIS_EVOLUCION) {
+      window.GENESIS_EVOLUCION.iniciar();
+      estado.textContent = "EVOLUCIÓN 4.5 LISTA";
+    } else {
+      estado.textContent = "No se pudo iniciar el módulo.";
+    }
+  };
+
+  script.onerror = function () {
+    estado.textContent =
+      "ERROR: No se pudo cargar evolucion.js";
+  };
+
+  document.body.appendChild(script);
+
+})();
+</script>
 </body>
 </html>
