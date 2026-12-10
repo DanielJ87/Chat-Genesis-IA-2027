@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#080817">
-<title>GENESIS IA 4.5.0</title>
+<title>GENESIS IA 5.0.0</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
@@ -46,7 +46,7 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 <body>
 <header>
 <h1>GENESIS IA</h1>
-<div class="subtitle">ASISTENTE PERSONAL · VERSION 4.5.0</div>
+<div class="subtitle">ASISTENTE PERSONAL · VERSION 5.0.0</div>
 </header>
 <div class="core"><span>G</span></div>
 <main><div class="panel">
@@ -95,7 +95,7 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 <button type="button" class="secondary" id="exportChat">EXPORTAR CONVERSACIÓN</button>
 <button type="button" class="danger" id="clearHistory">BORRAR HISTORIAL DE ESTA CUENTA</button>
 </div></main>
-<footer>GENESIS IA · MEMORIA PERSONAL · VERSION 4.5.0</footer>
+<footer>GENESIS IA · MEMORIA PERSONAL · VERSION 5.0.0</footer>
 
 <script>
 "use strict";
@@ -820,22 +820,22 @@ initializeGenesis();
   principal.id = "genesisPrincipal";
 
   // Actualizar versión visual
-  document.title = "GENESIS IA 4.5.0";
+  document.title = "GENESIS IA 5.0.0";
 
   const subtitle = document.querySelector(".subtitle");
   if (subtitle) {
-    subtitle.textContent = "ASISTENTE PERSONAL · VERSION 4.5.0";
+    subtitle.textContent = "ASISTENTE PERSONAL · VERSION 5.0.0";
   }
 
   const footer = document.querySelector("footer");
   if (footer) {
-    footer.textContent = "GENESIS IA · EVOLUCIÓN · VERSION 4.5.0";
+    footer.textContent = "GENESIS IA · EVOLUCIÓN · VERSION 5.0.0";
   }
 
   // Botón de acceso
   const abrir = document.createElement("button");
   abrir.type = "button";
-  abrir.textContent = "🧬 ENTRAR A EVOLUCIÓN 4.5";
+  abrir.textContent = "🧬 ENTRAR A EVOLUCIÓN 5.0";
   abrir.id = "openEvolucion";
 
   const health = document.getElementById("health");
@@ -853,7 +853,7 @@ initializeGenesis();
   panel.style.margin = "15px auto";
 
   const titulo = document.createElement("h2");
-  titulo.textContent = "🧬 GENESIS IA · EVOLUCIÓN 4.5";
+  titulo.textContent = "🧬 GENESIS IA · EVOLUCIÓN 5.0";
   titulo.style.color = "#c7b8ff";
   titulo.style.textAlign = "center";
 
@@ -902,7 +902,7 @@ initializeGenesis();
   script.onload = function () {
     if (window.GENESIS_EVOLUCION) {
       window.GENESIS_EVOLUCION.iniciar();
-      estado.textContent = "EVOLUCIÓN 4.5 LISTA";
+      estado.textContent = "EVOLUCIÓN 5.0 LISTA";
     } else {
       estado.textContent = "No se pudo iniciar el módulo.";
     }
