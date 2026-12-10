@@ -1,13 +1,13 @@
 
 /* ==========================================
-   GENESIS IA 4.5
+   GENESIS IA 5.0
    MODULO EVOLUCION
    ========================================== */
 
 (function () {
 "use strict";
 
-const VERSION = "4.5.0";
+const VERSION = "5.0.0";
 const STORAGE = "genesis_evolucion_v45";
 
 let proyectos = [];
