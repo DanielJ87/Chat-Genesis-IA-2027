@@ -830,6 +830,139 @@ app.get("/api/providers", (_req, res) => {
 });
 
 // ==========================================
+// ==========================================
+// CHAT PRINCIPAL - GENESIS IA 5.0.0
+// ==========================================
+
+app.post("/api/chat", async (req, res) => {
+  try {
+    const messages = cleanMessages(req.body?.messages);
+    const requestedProvider = String(
+      req.body?.provider || "auto"
+    ).toLowerCase();
+
+    if (!messages.length) {
+      return res.status(400).json({
+        success: false,
+        error: "No se recibió ningún mensaje válido."
+      });
+    }
+
+    if (messages[messages.length - 1].role !== "user") {
+      return res.status(400).json({
+        success: false,
+        error: "El último mensaje debe ser del usuario."
+      });
+    }
+
+    let providers;
+
+    if (requestedProvider === "auto") {
+      providers = configuredProviders();
+    } else if (PROVIDER_ORDER.includes(requestedProvider)) {
+      if (!KEYS[requestedProvider]) {
+        return res.status(503).json({
+          success: false,
+          error: `${providerLabel(requestedProvider)} no está configurado en Render.`
+        });
+      }
+
+      providers = [requestedProvider];
+    } else {
+      return res.status(400).json({
+        success: false,
+        error: "El proveedor seleccionado no es válido."
+      });
+    }
+
+    if (!providers.length) {
+      return res.status(503).json({
+        success: false,
+        error: "No hay proveedores de IA configurados. Revisá las claves API en Render."
+      });
+    }
+
+    let searchContext = "";
+    const lastMessage = messages[messages.length - 1].content;
+
+    if (
+      process.env.TAVILY_API_KEY &&
+      shouldSearchWeb(lastMessage)
+    ) {
+      try {
+        const search = await searchTavily(lastMessage);
+        searchContext = search.context;
+      } catch (searchError) {
+        console.error(
+          "GENESIS IA - Búsqueda web:",
+          searchError.message
+        );
+      }
+    }
+
+    const errors = [];
+
+    for (const provider of providers) {
+      try {
+        console.log(
+          "GENESIS IA - Intentando proveedor:",
+          provider
+        );
+
+        const reply = await runProvider(
+          provider,
+          messages,
+          searchContext
+        );
+
+        console.log(
+          "GENESIS IA - Respuesta recibida:",
+          provider
+        );
+
+        return res.status(200).json({
+          success: true,
+          reply,
+          provider,
+          providerName: providerLabel(provider),
+          version: VERSION
+        });
+
+      } catch (providerError) {
+        console.error(
+          `GENESIS IA - Error ${provider}:`,
+          providerError.message
+        );
+
+        errors.push(
+          `${providerLabel(provider)}: ${providerError.message}`
+        );
+
+        if (requestedProvider !== "auto") {
+          break;
+        }
+      }
+    }
+
+    return res.status(502).json({
+      success: false,
+      error: "No se pudo obtener respuesta de los proveedores configurados.",
+      details: errors
+    });
+
+  } catch (error) {
+    console.error(
+      "GENESIS IA - Error en /api/chat:",
+      error.message
+    );
+
+    return res.status(500).json({
+      success: false,
+      error: "Error interno al procesar el mensaje.",
+      details: error.message
+    });
+  }
+});
 // FECHA Y HORA
 // ==========================================
 
