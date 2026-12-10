@@ -310,6 +310,101 @@ async function runProvider(name, messages, searchContext = "") {
 }
 
 // ==========================================
+// SEGURIDAD DEL ADMINISTRADOR GENESIS IA
+// ==========================================
+async function verifyGenesisAdmin(req, res, next) {
+  try {
+    const adminEmail = String(process.env.GENESIS_ADMIN_EMAIL || "")
+      .trim()
+      .toLowerCase();
+
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseKey =
+      process.env.SUPABASE_ANON_KEY ||
+      process.env.SUPABASE_PUBLISHABLE_KEY;
+
+    const authorization = req.headers.authorization || "";
+    const token = authorization.startsWith("Bearer ")
+      ? authorization.slice(7).trim()
+      : "";
+
+    if (!adminEmail || !supabaseUrl || !supabaseKey || !token) {
+      return res.status(401).json({
+        success: false,
+        error: "Acceso de administrador no autorizado."
+      });
+    }
+
+    const response = await fetchWithTimeout(
+      `${supabaseUrl.replace(/\/+$/, "")}/auth/v1/user`,
+      {
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${token}`
+        }
+      },
+      15000
+    );
+
+    if (!response.ok) {
+      return res.status(401).json({
+        success: false,
+        error: "La sesión no es válida."
+      });
+    }
+
+    const user = await response.json();
+
+    const email = String(user.email || "").trim().toLowerCase();
+    const confirmed = Boolean(
+      user.email_confirmed_at || user.confirmed_at
+    );
+
+    if (email !== adminEmail || !confirmed) {
+      return res.status(403).json({
+        success: false,
+        error: "No tenés autorización de administrador."
+      });
+    }
+
+    req.genesisAdmin = {
+      email,
+      id: user.id
+    };
+
+    return next();
+  } catch (error) {
+    console.error("GENESIS IA - Seguridad:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      error: "No se pudo verificar el administrador."
+    });
+  }
+}
+
+// ==========================================
+// ESTADO PROTEGIDO DEL ADMINISTRADOR
+// ==========================================
+app.get("/api/admin/status", verifyGenesisAdmin, (req, res) => {
+  res.json({
+    success: true,
+    admin: true,
+    email: req.genesisAdmin.email,
+    autonomy: {
+      enabled: true,
+      mode: "approval",
+      automaticChanges: false,
+      requireAuthorization: true
+    },
+    security: {
+      exclusiveAdmin: true,
+      verifiedBy: "Supabase Auth"
+    }
+  });
+});
+
+// ==========================================
 // RUTAS DE GENESIS IA
 // ==========================================
 app.get("/", (_req, res) => {
@@ -485,4 +580,4 @@ app.use((error, _req, res, _next) => {
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`GENESIS IA ${VERSION} funcionando en el puerto ${PORT}`);
 });
-      
+                      
