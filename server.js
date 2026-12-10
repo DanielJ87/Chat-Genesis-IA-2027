@@ -861,4 +861,43 @@ app.get("/api/capabilities", (_req, res) => {
     version: VERSION,
 
     chat: {
-      statu
+      
+      status: "available",
+      streaming: false,
+      conversationHistory: true
+    },
+
+    providers: PROVIDER_ORDER.map(id => ({
+      id,
+      name: providerLabel(id),
+      configured: Boolean(KEYS[id])
+    })),
+
+    capabilities: {
+      automaticProviderSelection: true,
+      webSearch: Boolean(process.env.TAVILY_API_KEY),
+      diagnostics: true,
+      adminProtection: true,
+      repairProposals: true,
+      automaticFileModification: false,
+      automaticDeployment: false,
+      authorizationRequired: true
+    }
+  });
+});
+
+// ==========================================
+// INICIO DEL SERVIDOR
+// ==========================================
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log("====================================");
+  console.log("GENESIS IA " + VERSION);
+  console.log("Servidor iniciado en puerto " + PORT);
+  console.log("Proveedores configurados:", configuredProviders().join(", ") || "Ninguno");
+  console.log("Diagnóstico inteligente: ACTIVADO");
+  console.log("Autorreparación con autorización: ACTIVADA");
+  console.log("====================================");
+});
+
+
