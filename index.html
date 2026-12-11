@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#080817">
-<title>GENESIS IA 15.0.0</title>
+<title>GENESIS IA 15.1.0</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
@@ -45,12 +45,26 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 .hidden{display:none!important}
 .memory-card p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.5}
 .memory-card small{color:#9ba8d7}
+
+/* GENESIS IA 15.1.0 — presentación responsive */
+:root{color-scheme:dark}body{background:#0b0d12;color:#ececf1;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+header{padding:18px 12px 4px}h1{font-size:clamp(23px,5vw,30px);letter-spacing:3px;color:#f4f1ff;text-shadow:none}
+.subtitle{letter-spacing:1.5px;color:#a6a6b5}.core{width:64px;height:64px;margin:12px auto;background:radial-gradient(circle,#d8d0ff,#8065e8 35%,#27233f 72%);box-shadow:0 0 22px #7658d855;animation:none}.core:before{inset:-5px;border-color:#7969a9}.core:after{inset:-9px;border-color:#514875}
+main{max-width:980px;padding:12px 14px 28px}.panel{background:#15171d;border:1px solid #2b2e38;border-radius:20px;box-shadow:0 12px 40px #0005;padding:clamp(12px,2.5vw,22px)}
+.connection{color:#a7e8ce}.section-title{color:#d2c8ff;letter-spacing:1px;font-weight:700}.authbox,.memory-card{background:#1b1e26;border:1px solid #343744;border-radius:14px}
+select,textarea,input{background:#20232b;border:1px solid #3b3e49;color:#f5f5f7;border-radius:14px;padding:14px;font:inherit}textarea{min-height:92px}select:focus,textarea:focus,input:focus{border-color:#9b83ff;box-shadow:0 0 0 2px #8b70ff22}
+button{background:#7657e8;border-radius:13px;padding:13px 15px;transition:filter .15s,transform .15s}button:hover{filter:brightness(1.12)}button:active{transform:scale(.99)}button.secondary{background:#292d38;border:1px solid #424654}button.danger{background:#562b39;border:1px solid #8a485d}
+#messages{height:min(48vh,520px);min-height:260px;padding:10px 2px}.msg{font-size:15px;line-height:1.65;border-radius:16px;padding:14px 16px}.user{background:#343044;border:1px solid #50456f;margin-left:8%}.bot{background:#20232b;border:1px solid #343844;margin-right:5%}
+#status{color:#bdb2f6}.help{color:#aeb1bd;font-size:13px}footer{color:#858897;letter-spacing:1px}
+@media(min-width:850px){#messages{height:52vh}.panel{padding:24px 28px}}
+@media(max-width:520px){header{padding-top:14px}.core{width:54px;height:54px}main{padding:8px}.panel{border-radius:16px}.user{margin-left:3%}.bot{margin-right:2%}.msg{font-size:14px}}
+
 </style>
 </head>
 <body>
 <header>
 <h1>GENESIS IA</h1>
-<div class="subtitle">ADVANCED ARTIFICIAL INTELLIGENCE · 4.4.0</div>
+<div class="subtitle">ASISTENTE PERSONAL · VERSION 15.1.0</div>
 </header>
 <div class="core"><span>G</span></div>
 <main><div class="panel">
@@ -82,6 +96,11 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 <button id="send" type="submit">✧ ENVIAR MENSAJE</button>
 </form>
 <div id="status">Sistema preparado.</div>
+<div class="authbox" id="creativeStatus" aria-live="polite">
+ <strong>✨ CENTRO CREATIVO</strong>
+ <p class="help">Chat, archivos e historial están disponibles según la configuración del servidor. La creación de imágenes, stickers y videos requiere conectar y probar servicios específicos; no se mostrará como activa hasta que funcione realmente.</p>
+ <p class="help">Los planes Básico y Plus Avanzado están previstos para una etapa posterior. Todavía no hay cobros ni suscripciones activas.</p>
+</div>
 
 <div class="section-title">🧠 MEMORIA PERSONAL EN LA NUBE</div>
 <p class="help">Iniciá sesión para guardar recuerdos en tu cuenta. Cada cuenta tiene su propia memoria privada. Los recuerdos se guardan cuando vos tocás el botón.</p>
@@ -97,17 +116,17 @@ footer{text-align:center;color:#66739e;font-size:10px;letter-spacing:2px;padding
 <button type="button" class="secondary" id="exportChat">EXPORTAR CONVERSACIÓN</button>
 <button type="button" class="danger" id="clearHistory">BORRAR HISTORIAL DE ESTA CUENTA</button>
 </div></main>
-<footer>GENESIS IA · MEMORIA PERSONAL EN LA NUBE · VERSION 15.0.0</footer>
+<footer>GENESIS IA · MEMORIA PERSONAL EN LA NUBE · VERSION 15.1.0</footer>
 
 <script>
 "use strict";
 
-// GENESIS IA 15.0.0 - CONFIGURACIÓN DEL PROYECTO SUPABASE.
+// GENESIS IA 15.1.0 - CONFIGURACIÓN DEL PROYECTO SUPABASE.
 // La clave anon/publishable es pública; la seguridad real la aplican las políticas RLS.
 const SUPABASE_URL = "https://rhqwdhcqaojwxvandbgw.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJocXdkaGNxYW9qd3h2YW5kYmd3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3Mjg5ODQsImV4cCI6MjExMjMwNDk4NH0.--k-4beScjfTc1HLH7ElxsLm0dU9i4iDBYCwUsTPH8g";
 const API_BASE = "https://chat-g-nesis-ia-5.onrender.com";
-const HISTORY_PREFIX = "genesis_history_v150_";
+const HISTORY_PREFIX = "genesis_history_v151_";
 const LEGACY_HISTORY_PREFIX = "genesis_history_v43_";
 
 const $ = id => document.getElementById(id);
@@ -310,6 +329,52 @@ async function saveConversationAsMemory(){
  if(!recent.length){$("memoryStatus").textContent="Todavía no hay conversación para resumir.";return;}
  const summary="Registro de conversación guardado manualmente en GENESIS IA:\n"+recent.map(m=>(m.role==="user"?"Usuario":"GENESIS IA")+": "+m.content).join("\n").slice(0,7000);
  $("saveConversationMemory").disabled=true;
+ const {error}=await supabaseClient.from("genesis_memories")delete().eq("id",id).eq("user_id",currentUser.id);
+ if(error){alert("No se pudo borrar: "+error.message);return;}
+ await loadMemories();
+}
+
+function speakText(text){
+ if(!("speechSynthesis" in window)){statusBox.textContent="La lectura en voz alta no está disponible en este navegador.";return;}
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang="es-AR";utterance.rate=1;utterance.pitch=1;
+ utterance.onstart=()=>{speaking=true;};
+ utterance.onend=()=>{speaking=false;};
+ utterance.onerror=()=>{speaking=false;};
+ window.speechSynthesis.speak(utterance);
+}
+function setupSpeech(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const mic=$("micButton");
+ if(!SpeechRecognition){mic.disabled=true;mic.textContent="🎙️ VOZ NO DISPONIBLE";return;}
+ recognition=new SpeechRecognition();recognition.lang="es-AR";recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.onresult=(event)=>{const spoken=event.results?.[0]?.[0]?.transcript||"";if(spoken){input.value=(input.value?input.value+" ":"")+spoken;input.focus();}};
+ recognition.onerror=(event)=>{statusBox.textContent="No se pudo reconocer la voz: "+(event.error||"intentá nuevamente");mic.disabled=false;};
+ recognition.onend=()=>{mic.disabled=false;mic.textContent="🎙️ HABLAR";};
+ mic.addEventListener("click",()=>{try{mic.disabled=true;mic.textContent="ESCUCHANDO...";recognition.start();}catch(e){mic.disabled=false;statusBox.textContent="El micrófono ya está activo o no tiene permiso.";}});
+}
+async function loadProviders(){
+ const select=$("provider");
+ try{
+  const response=await fetch(API_BASE+"/api/providers",{headers:{Accept:"application/json"}});
+  const data=await readJSON(response);
+  const available=(data.providers||[]).filter(p=>p.available);
+  select.innerHTML="";
+  const auto=document.createElement("option");auto.value="auto";auto.textContent="AUTOMÁTICO · MEJOR DISPONIBLE";select.appendChild(auto);
+  available.filter(p=>p.id!=="auto").forEach(p=>{const option=document.createElement("option");option.value=p.id;option.textContent=String(p.name||p.id).toUpperCase();select.appendChild(option);});
+  if(!available.some(p=>p.id!=="auto"))select.innerHTML='<option value="auto">AUTOMÁTICO · SERVIDOR SIN IA CONFIGURADA</option>';
+ }catch(e){
+  select.innerHTML='<option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option><option value="groq">GROQ (SI ESTÁ CONFIGURADO)</option><option value="gemini">GEMINI (SI ESTÁ CONFIGURADO)</option>';
+ }
+}
+async function saveConversationAsMemory(){
+ if(!supabaseClient){$("memoryStatus").textContent="La conexión de memoria no está disponible.";return;}
+ if(!currentUser){$("memoryStatus").textContent="Iniciá sesión para guardar esta conversación en tu memoria.";return;}
+ const recent=messages.slice(-12);
+ if(!recent.length){$("memoryStatus").textContent="Todavía no hay conversación para resumir.";return;}
+ const summary="Registro de conversación guardado manualmente en GENESIS IA:\n"+recent.map(m=>(m.role==="user"?"Usuario":"GENESIS IA")+": "+m.content).join("\n").slice(0,7000);
+ $("saveConversationMemory").disabled=true;
  const {error}=await supabaseClient.from("genesis_memories").insert({user_id:currentUser.id,content:summary});
  $("saveConversationMemory").disabled=false;
  if(error){$("memoryStatus").textContent="No se pudo guardar la conversación: "+error.message;return;}
@@ -326,7 +391,7 @@ async function checkServer(){
  try{
   const response=await fetch(API_BASE+"/health",{headers:{Accept:"application/json"}});
   const data=await readJSON(response);
-  health.textContent=data.status==="ok"?"● SISTEMA CONECTADO · "+(data.providers||[]).join(" + "):"● SERVIDOR ACTIVO";
+  health.textContent=data.status==="ok"?"● SERVIDOR ACTIVO · CLAVES CONFIGURADAS: "+((data.providers||[]).join(" + ")||"ninguna"):"● SERVIDOR ACTIVO";
  }catch(e){health.textContent="● NO SE PUDO CONECTAR CON EL SERVIDOR";}
 }
 
