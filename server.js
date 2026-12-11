@@ -1,252 +1,486 @@
 import express from "express";
-import cors from "cors";
-import dotenv from "dotenv";
-import path from "path";
-import { fileURLToPath } from "url";
-import { GoogleGenAI } from "@google/genai";
-import { buildZuriSystemPrompt } from "./prompts/zuriIdentity.js";
-import { SAFE_PROJECT_FILES, createV5Engine } from "./modules/toolRunner.js";
-
-dotenv.config();
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import path from "node:path";
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-const APP_ENV = process.env.APP_ENV || "development";
-const FLASH_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-const PRO_MODEL = process.env.GEMINI_PRO_MODEL || "gemini-2.5-pro";
+const PORT = process.env.PORT || 10000;
+const VERSION = "15.0.0";
+const APP_DIR = process.cwd();
 
-const engine = createV5Engine(__dirname);
+app.disable("x-powered-by");
+app.use(express.json({ limit: "2mb" }));
 
-function getClient() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === "tu_clave_api_aqui") return null;
-  return new GoogleGenAI({ apiKey });
+// ==========================================
+// CONFIGURACION DE PROVEEDORES
+// ==========================================
+const KEYS = {
+  gemini: process.env.GEMINI_API_KEY,
+  groq: process.env.GROQ_API_KEY,
+  openrouter: process.env.OPENROUTER_API_KEY,
+  openai: process.env.OPENAI_API_KEY,
+  anthropic: process.env.ANTHROPIC_API_KEY,
+  deepseek: process.env.DEEPSEEK_API_KEY,
+  mistral: process.env.MISTRAL_API_KEY
+};
+
+const MODELS = {
+  gemini: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+  groq: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+  openrouter: process.env.OPENROUTER_MODEL || "openrouter/free",
+  openai: process.env.OPENAI_MODEL || "gpt-4.1-mini",
+  anthropic: process.env.ANTHROPIC_MODEL || "claude-3-5-haiku-latest",
+  deepseek: process.env.DEEPSEEK_MODEL || "deepseek-chat",
+  mistral: process.env.MISTRAL_MODEL || "mistral-small-latest"
+};
+
+const PROVIDER_ORDER = [
+  "gemini", "groq", "openai", "openrouter", "deepseek", "mistral", "anthropic"
+];
+
+const LABELS = {
+  gemini: "Gemini",
+  groq: "Groq",
+  openai: "OpenAI",
+  openrouter: "OpenRouter",
+  anthropic: "Claude",
+  deepseek: "DeepSeek",
+  mistral: "Mistral"
+};
+
+// ==========================================
+// CORS - WEB Y ANDROID APK
+// ==========================================
+const allowedOrigins = new Set([
+  "https://danielj87.github.io",
+  "https://chat-g-nesis-ia-5.onrender.com",
+  "capacitor://localhost",
+  "http://localhost",
+  "https://localhost",
+  "ionic://localhost",
+  "null"
+]);
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+  }
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization");
+  res.setHeader("Access-Control-Max-Age", "86400");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
+
+// ==========================================
+// UTILIDADES
+// ==========================================
+function configuredProviders() {
+  return PROVIDER_ORDER.filter(name => Boolean(KEYS[name]) && Boolean(MODELS[name]));
 }
 
-function resolveModel(requested) {
-  if (requested === "pro") return PRO_MODEL;
-  if (requested === "flash") return FLASH_MODEL;
-  return requested || FLASH_MODEL;
+function providerLabel(name) {
+  return LABELS[name] || name;
 }
 
-function buildContents(history = [], message = "", attachment = null, inspectFileName = "") {
-  const contents = [];
-  if (Array.isArray(history)) {
-    for (const m of history.slice(-30)) {
-      if (!m || typeof m.text !== "string" || !m.text.trim()) continue;
-      const role = m.role === "assistant" || m.role === "model" ? "model" : "user";
-      contents.push({ role, parts: [{ text: m.text }] });
+function cleanMessages(input) {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+    .slice(-20)
+    .map(item => ({ role: item.role, content: item.content.trim().slice(0, 8000) }))
+    .filter(item => item.content.length > 0);
+}
+
+function argentinaDateTime() {
+  const now = new Date();
+  const date = new Intl.DateTimeFormat("es-AR", {
+    timeZone: "America/Argentina/Cordoba", dateStyle: "full"
+  }).format(now);
+  const time = new Intl.DateTimeFormat("es-AR", {
+    timeZone: "America/Argentina/Cordoba", timeStyle: "medium"
+  }).format(now);
+  return `${date}, ${time}`;
+}
+
+function systemPrompt(searchContext = "") {
+  let prompt = [
+    "Sos GENESIS IA, un asistente personal inteligente.",
+    "Respondé en español claro, natural y respetuoso.",
+    "Ayudá con explicaciones útiles, detalladas y ordenadas.",
+    "Adaptá las respuestas al contexto de la conversación.",
+    "No inventes datos, resultados ni capacidades.",
+    "Si no sabés algo, explicalo con honestidad.",
+    `Fecha y hora actual de Argentina: ${argentinaDateTime()}.`,
+    "Usá esta fecha y hora cuando sea relevante."
+  ].join(" ");
+
+  if (searchContext) {
+    prompt += "\n\nINFORMACION OBTENIDA MEDIANTE BUSQUEDA WEB:\n" +
+      searchContext +
+      "\n\nUsá los resultados como fuentes. No inventes información no respaldada. " +
+      "Cuando corresponda, mencioná los enlaces. Si las fuentes se contradicen, aclaralo.";
+  }
+  return prompt;
+}
+
+async function fetchWithTimeout(url, options = {}, ms = 45000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Tiempo de espera agotado. Intentá nuevamente.");
     }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
-
-  let promptText = message.trim();
-  if (inspectFileName && SAFE_PROJECT_FILES.has(inspectFileName)) {
-    try {
-      const inspected = engine.inspectFile(inspectFileName);
-      promptText += `\n\n[Contexto del archivo ${inspectFileName} (${inspected.lines} lineas)]:\n${inspected.content.slice(0, 16000)}`;
-    } catch {}
-  }
-
-  const parts = [{ text: promptText }];
-  if (attachment && attachment.base64 && attachment.mimeType) {
-    parts.push({
-      inlineData: {
-        data: attachment.base64,
-        mimeType: attachment.mimeType
-      }
-    });
-  }
-
-  contents.push({ role: "user", parts });
-  return contents;
 }
 
-app.use(cors());
-app.use(express.json({ limit: "15mb" }));
-app.use(express.static(__dirname));
+async function readJson(response, provider) {
+  const raw = await response.text();
+  let data = {};
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new Error(`${providerLabel(provider)} devolvió una respuesta inválida.`);
+  }
+  if (!response.ok) {
+    const message = data?.error?.message || data?.error?.type || data?.message || `Error HTTP ${response.status}`;
+    throw new Error(`${providerLabel(provider)}: ${message}`);
+  }
+  return data;
+}
 
-app.get("/api/health", (req, res) => {
-  const configured = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== "tu_clave_api_aqui");
+// ==========================================
+// BUSQUEDA WEB - TAVILY
+// ==========================================
+function shouldSearchWeb(query) {
+  const text = String(query || "").toLowerCase();
+  const patterns = [
+    /\b(busca|buscá|buscar|buscame)\b/,
+    /\b(investiga|investigá|investigar)\b/,
+    /\b(internet|en la web|en internet|web)\b/,
+    /\b(actual|actualidad|actualizado|actualizada)\b/,
+    /\b(hoy|ahora|último|última|ultimos|ultimas)\b/,
+    /\b(reciente|recientes|noticias|noticia)\b/,
+    /\b(precio actual|cotización|cotizacion|valor actual)\b/,
+    /\b(clima|pronóstico|pronostico)\b/,
+    /\b(quién es|quien es|dónde queda|donde queda)\b/,
+    /\b(2026|2027)\b/
+  ];
+  return patterns.some(pattern => pattern.test(text));
+}
+
+async function searchTavily(query) {
+  const apiKey = process.env.TAVILY_API_KEY;
+  if (!apiKey) throw new Error("No está configurada la variable TAVILY_API_KEY en Render.");
+
+  const response = await fetchWithTimeout("https://api.tavily.com/search", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      query: String(query).slice(0, 400),
+      search_depth: "basic",
+      topic: "general",
+      max_results: 5,
+      include_answer: false,
+      include_raw_content: false
+    })
+  }, 20000);
+
+  const data = await readJson(response, "Tavily");
+  const results = Array.isArray(data.results) ? data.results : [];
+  if (!results.length) throw new Error("Tavily no encontró resultados.");
+
+  const context = results.map((item, index) => {
+    const title = item.title || "Sin título";
+    const url = item.url || "";
+    const content = item.content || "";
+    const date = item.published_date || "";
+    return [
+      `FUENTE ${index + 1}: ${title}`,
+      date ? `Fecha: ${date}` : "",
+      `URL: ${url}`,
+      `Información: ${content.slice(0, 1800)}`
+    ].filter(Boolean).join("\n");
+  }).join("\n\n");
+  return { context, results: results.length };
+}
+
+// ==========================================
+// PROVEEDORES DE IA
+// ==========================================
+async function callGemini(messages, searchContext = "") {
+  const contents = messages.map(item => ({
+    role: item.role === "assistant" ? "model" : "user",
+    parts: [{ text: item.content }]
+  }));
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+    encodeURIComponent(MODELS.gemini) + ":generateContent?key=" + encodeURIComponent(KEYS.gemini);
+  const response = await fetchWithTimeout(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt(searchContext) }] },
+      contents,
+      generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+    })
+  });
+  const data = await readJson(response, "gemini");
+  const reply = (data.candidates?.[0]?.content?.parts || [])
+    .map(part => part.text || "").join("").trim();
+  if (!reply) throw new Error("Gemini no devolvió texto.");
+  return reply;
+}
+
+async function callCompatible(name, messages, searchContext = "") {
+  const endpoints = {
+    groq: "https://api.groq.com/openai/v1/chat/completions",
+    openrouter: "https://openrouter.ai/api/v1/chat/completions",
+    openai: "https://api.openai.com/v1/chat/completions",
+    deepseek: "https://api.deepseek.com/chat/completions",
+    mistral: "https://api.mistral.ai/v1/chat/completions"
+  };
+  if (!endpoints[name]) throw new Error("Proveedor no compatible.");
+
+  const headers = {
+    "Content-Type": "application/json",
+    "Authorization": `Bearer ${KEYS[name]}`
+  };
+  if (name === "openrouter") {
+    headers["HTTP-Referer"] = process.env.APP_URL || "https://danielj87.github.io";
+    headers["X-Title"] = "GENESIS IA";
+  }
+
+  const response = await fetchWithTimeout(endpoints[name], {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model: MODELS[name],
+      messages: [{ role: "system", content: systemPrompt(searchContext) }, ...messages],
+      temperature: 0.7,
+      max_tokens: 2048,
+      stream: false
+    })
+  });
+  const data = await readJson(response, name);
+  const reply = data.choices?.[0]?.message?.content;
+  if (typeof reply === "string" && reply.trim()) return reply.trim();
+  if (Array.isArray(reply)) {
+    const text = reply.filter(part => part.type === "text").map(part => part.text || "").join("").trim();
+    if (text) return text;
+  }
+  throw new Error(`${providerLabel(name)} no devolvió texto.`);
+}
+
+async function callClaude(messages, searchContext = "") {
+  const response = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": KEYS.anthropic,
+      "anthropic-version": "2023-06-01"
+    },
+    body: JSON.stringify({
+      model: MODELS.anthropic,
+      max_tokens: 2048,
+      system: systemPrompt(searchContext),
+      messages
+    })
+  });
+  const data = await readJson(response, "anthropic");
+  const reply = (data.content || []).filter(part => part.type === "text")
+    .map(part => part.text || "").join("").trim();
+  if (!reply) throw new Error("Claude no devolvió texto.");
+  return reply;
+}
+
+async function runProvider(name, messages, searchContext = "") {
+  if (!KEYS[name]) throw new Error(`${providerLabel(name)} no tiene clave configurada.`);
+  if (name === "gemini") return callGemini(messages, searchContext);
+  if (name === "anthropic") return callClaude(messages, searchContext);
+  return callCompatible(name, messages, searchContext);
+}
+
+// ==========================================
+// RUTAS DE GENESIS IA
+// ==========================================
+app.get("/", (_req, res) => {
+  res.sendFile(path.join(APP_DIR, "index.html"), error => {
+    if (error && !res.headersSent) {
+      res.status(404).send("GENESIS IA: No se encontró index.html. Verificá que esté en la carpeta principal del proyecto.");
+    }
+  });
+});
+
+app.get("/health", (_req, res) => {
+  const providers = configuredProviders();
   res.json({
-    ok: true,
-    version: "5.0.0",
-    assistant: "ZURI IA v5.0",
-    environment: APP_ENV,
-    models: { flash: FLASH_MODEL, pro: PRO_MODEL },
-    geminiConfigured: configured,
-    backups: engine.listBackups(),
-    audit: engine.getAudit().slice(0, 20),
-    allowedFiles: Array.from(SAFE_PROJECT_FILES)
+    status: "ok",
+    service: "GENESIS IA",
+    version: VERSION,
+    message: "Servidor funcionando",
+    online: true,
+    aiConfigured: providers.length > 0,
+    providers
+  });
+});
+
+app.get("/api/providers", (_req, res) => {
+  const configured = configuredProviders();
+  res.json({
+    default: configured.includes("gemini") ? "gemini" : configured[0] || "offline",
+    providers: [
+      { id: "auto", name: "Automático", available: configured.length > 0 },
+      ...PROVIDER_ORDER.map(id => ({ id, name: providerLabel(id), available: configured.includes(id) }))
+    ]
+  });
+});
+
+app.get("/api/date", (_req, res) => {
+  const now = new Date();
+  res.json({
+    iso: now.toISOString(),
+    date: new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Cordoba", dateStyle: "full" }).format(now),
+    time: new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Cordoba", timeStyle: "medium" }).format(now)
+  });
+});
+
+app.get("/api/capabilities", (_req, res) => {
+  res.json({
+    service: "GENESIS IA",
+    version: VERSION,
+    chat: { status: configuredProviders().length ? "configured" : "needs_api_key" },
+    providers: configuredProviders(),
+    webSearch: { available: Boolean(process.env.TAVILY_API_KEY), provider: "Tavily" },
+    dateTime: { available: true, timezone: "America/Argentina/Cordoba" },
+    offline: { status: "local_history_and_basic_interface" },
+    voice: {
+      input: "browser_speech_recognition_when_supported",
+      output: "browser_speech_synthesis_when_supported"
+    },
+    memory: { status: "supabase_frontend_integration" },
+    images: { status: "not_enabled" }
   });
 });
 
 app.post("/api/chat", async (req, res) => {
-  try {
-    const { message, history = [], profile = "arquitecto", depth = "equilibrado", customPrompt = "", attachment = null, inspectFileName = "", modelTier = "flash" } = req.body || {};
-    if (!message || typeof message !== "string" || !message.trim()) {
-      return res.status(400).json({ error: "Escribe un mensaje para ZURI IA v5.0." });
+  const messages = cleanMessages(req.body?.messages);
+  const requested = String(req.body?.provider || "auto").toLowerCase();
+  if (!messages.length) {
+    return res.status(400).json({ success: false, error: "No recibí un mensaje válido." });
+  }
+
+  const lastUserMessage = [...messages].reverse().find(item => item.role === "user");
+  const userQuery = lastUserMessage?.content || "";
+  const wantsWebSearch = req.body?.webSearch === true || shouldSearchWeb(userQuery);
+  let searchContext = "";
+  let webSearchStatus = { requested: wantsWebSearch, used: false, results: 0 };
+
+  if (wantsWebSearch) {
+    try {
+      const search = await searchTavily(userQuery);
+      searchContext = search.context;
+      webSearchStatus = { requested: true, used: true, results: search.results };
+      console.log(`GENESIS IA: Tavily encontró ${search.results} resultados.`);
+    } catch (error) {
+      webSearchStatus = { requested: true, used: false, results: 0, error: error.message };
+      searchContext = "La búsqueda web fue solicitada, pero no pudo completarse. No afirmes que consultaste internet ni inventes datos actuales.";
+      console.error("GENESIS IA - Tavily:", error.message);
     }
-    const ai = getClient();
-    if (!ai) {
-      return res.status(503).json({
-        error: "GEMINI_API_KEY no configurada.",
-        details: "Configura GEMINI_API_KEY en tu archivo .env."
+  }
+
+  const configured = configuredProviders();
+  if (!configured.length) {
+    return res.status(503).json({
+      success: false,
+      error: "No hay proveedores de IA configurados en Render. Revisá las variables de entorno.",
+      webSearch: webSearchStatus
+    });
+  }
+
+  let order = [];
+  if (requested === "auto") {
+    order = configured;
+  } else {
+    if (!PROVIDER_ORDER.includes(requested)) {
+      return res.status(400).json({ success: false, error: "El proveedor solicitado no es válido." });
+    }
+    if (!configured.includes(requested)) {
+      return res.status(400).json({
+        success: false,
+        error: `${providerLabel(requested)} no está configurado. Elegí Automático o configurá su clave en Render.`
       });
     }
-
-    const modelName = resolveModel(modelTier);
-    const response = await ai.models.generateContent({
-      model: modelName,
-      contents: buildContents(history, message, attachment, inspectFileName),
-      config: {
-        systemInstruction: buildZuriSystemPrompt({ profile, depth, customPrompt }),
-        temperature: depth === "profundo" ? 0.45 : profile === "creativo" ? 0.9 : 0.7
-      }
-    });
-
-    return res.json({
-      assistant: "ZURI IA v5.0",
-      model: modelName,
-      reply: response?.text || "No pude generar respuesta."
-    });
-  } catch (err) {
-    console.error("Error en /api/chat:", err);
-    return res.status(500).json({ error: "Error en ZURI IA v5.0.", details: err?.message });
+    order = [requested, ...configured.filter(name => name !== requested)];
   }
-});
 
-app.post("/api/chat/stream", async (req, res) => {
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
-  res.setHeader("Connection", "keep-alive");
-
-  const emit = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
-
-  try {
-    const { message, history = [], profile = "arquitecto", depth = "equilibrado", customPrompt = "", attachment = null, inspectFileName = "", modelTier = "flash" } = req.body || {};
-    if (!message || typeof message !== "string" || !message.trim()) {
-      emit({ type: "error", error: "Mensaje vacio." });
-      return res.end();
-    }
-
-    const ai = getClient();
-    if (!ai) {
-      emit({ type: "error", error: "Configura GEMINI_API_KEY en .env para activar ZURI IA v5.0." });
-      return res.end();
-    }
-
-    const modelName = resolveModel(modelTier);
-    const stream = await ai.models.generateContentStream({
-      model: modelName,
-      contents: buildContents(history, message, attachment, inspectFileName),
-      config: {
-        systemInstruction: buildZuriSystemPrompt({ profile, depth, customPrompt }),
-        temperature: depth === "profundo" ? 0.45 : profile === "creativo" ? 0.9 : 0.7
-      }
-    });
-
-    let fullText = "";
-    for await (const chunk of stream) {
-      const piece = chunk?.text || "";
-      if (piece) {
-        fullText += piece;
-        emit({ type: "delta", text: piece });
-      }
-    }
-
-    emit({ type: "done", fullText, model: modelName });
-    res.end();
-  } catch (err) {
-    console.error("Error en /api/chat/stream:", err);
-    emit({ type: "error", error: err?.message || "Error durante el streaming." });
-    res.end();
-  }
-});
-
-app.post("/api/repair/diagnose", async (req, res) => {
-  try {
-    const { targetFile = "index.html", issue = "", context = "", modelTier = "pro" } = req.body || {};
-    const current = engine.inspectFile(targetFile);
-
-    let diagnosis = `Analisis sobre '${targetFile}': ${issue || "revision tecnica solicitada"}.`;
-    let changeSummary = "Propuesta de mejora con respaldo automatico previo.";
-    let proposedContent = current.content;
-
-    const ai = getClient();
-    if (ai) {
-      const prompt = `
-Eres el motor de reparacion segura de ZURI IA v5.0.
-Analiza '${targetFile}' y devuelve EXCLUSIVAMENTE un objeto JSON valido (sin markdown):
-{
-  "diagnosis": "diagnostico claro del problema o mejora",
-  "changeSummary": "resumen concreto de los cambios",
-  "proposedContent": "codigo completo y funcional del archivo"
-}
-
-Problema o mejora:
-${issue || "Mejorar estabilidad, claridad y manejo de errores"}
-
-Contexto adicional:
-${context || "Ninguno"}
-
-Contenido actual de ${targetFile}:
-${current.content.slice(0, 30000)}
-`.trim();
-
-      const resp = await ai.models.generateContent({
-        model: resolveModel(modelTier),
-        contents: prompt,
-        config: { systemInstruction: "Responde unicamente con JSON valido.", temperature: 0.2 }
+  const errors = [];
+  for (const provider of order) {
+    try {
+      console.log(`GENESIS IA: intentando conectar con ${providerLabel(provider)}`);
+      const reply = await runProvider(provider, messages, searchContext);
+      console.log(`GENESIS IA: respuesta recibida de ${providerLabel(provider)}`);
+      return res.json({
+        success: true,
+        reply,
+        provider,
+        providerName: providerLabel(provider),
+        model: MODELS[provider],
+        fallback: provider !== order[0],
+        webSearch: webSearchStatus
       });
-
-      const match = (resp?.text || "").trim().match(/\{[\s\S]*\}/);
-      if (match) {
-        const parsed = JSON.parse(match[0]);
-        if (parsed.diagnosis) diagnosis = parsed.diagnosis;
-        if (parsed.changeSummary) changeSummary = parsed.changeSummary;
-        if (typeof parsed.proposedContent === "string" && parsed.proposedContent.trim().length > 0) {
-          proposedContent = parsed.proposedContent;
-        }
-      }
+    } catch (error) {
+      console.error(`GENESIS IA - ${providerLabel(provider)}:`, error.message);
+      errors.push(`${providerLabel(provider)}: ${error.message}`);
     }
+  }
 
-    const proposal = engine.createRepairProposal({
-      targetFile,
-      diagnosis,
-      changeSummary,
-      proposedContent
+  return res.status(502).json({
+    success: false,
+    error: "GENESIS IA no pudo obtener respuesta de los proveedores configurados.",
+    details: errors,
+    webSearch: webSearchStatus
+  });
+});
+
+// ==========================================
+// RUTA NO ENCONTRADA Y ERRORES
+// ==========================================
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    error: "Ruta no encontrada.",
+    service: "GENESIS IA",
+    version: VERSION
+  });
+});
+
+app.use((error, _req, res, _next) => {
+  console.error("Error del servidor:", error);
+  if (error.type === "entity.parse.failed") {
+    return res.status(400).json({
+      success: false,
+      error: "El mensaje recibido no tiene un formato JSON válido."
     });
-
-    return res.json(proposal);
-  } catch (err) {
-    console.error("Error en /api/repair/diagnose:", err);
-    return res.status(400).json({ error: err?.message || "No se pudo diagnosticar." });
   }
+  return res.status(500).json({
+    success: false,
+    error: "Error interno del servidor.",
+    service: "GENESIS IA",
+    version: VERSION
+  });
 });
 
-app.post("/api/repair/permission", (req, res) => {
-  try {
-    const { patchId, granted = false } = req.body || {};
-    const result = engine.decideRepair({ patchId, granted: Boolean(granted), appEnv: APP_ENV });
-    return res.json(result);
-  } catch (err) {
-    return res.status(400).json({ applied: false, error: err?.message || "No se pudo procesar el permiso." });
-  }
-});
-
-app.post("/api/repair/restore", (req, res) => {
-  try {
-    const { targetFile, backupFile } = req.body || {};
-    const result = engine.restoreBackup({ targetFile, backupFile });
-    return res.json(result);
-  } catch (err) {
-    return res.status(400).json({ restored: false, error: err?.message || "No se pudo restaurar." });
-  }
-});
-
-app.listen(PORT, () => {
-  console.log(`ZURI IA v5.0 activa en http://localhost:${PORT} (flash: ${FLASH_MODEL}, pro: ${PRO_MODEL}, env: ${APP_ENV})`);
+// ==========================================
+// INICIAR SERVIDOR (SIEMPRE AL FINAL)
+// ==========================================
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`GENESIS IA ${VERSION} funcionando en el puerto ${PORT}`);
 });
