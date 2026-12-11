@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -399,6 +400,7 @@ function renderMemory(){
     const card = document.createElement("div");
     card.className = "memory-card";
 
+    
     const p = document.createElement("p");
     p.textContent = item.content;
 
@@ -456,9 +458,7 @@ async function saveMemory(){
     if(error) throw error;
 
     memoryInput.value = "";
-
     await loadMemories();
-
     setStatus("Recuerdo guardado en tu cuenta de GENESIS IA.");
 
   } catch(error){
@@ -494,7 +494,6 @@ async function editMemory(item){
       .eq("user_id", currentUser.id);
 
     if(error) throw error;
-
     await loadMemories();
 
   } catch(error){
@@ -515,7 +514,6 @@ async function deleteMemory(id){
       .eq("user_id", currentUser.id);
 
     if(error) throw error;
-
     await loadMemories();
 
   } catch(error){
@@ -558,7 +556,6 @@ async function saveConversationAsMemory(){
     if(error) throw error;
 
     await loadMemories();
-
     setStatus("Conversación guardada en tu memoria personal.");
 
   } catch(error){
@@ -766,7 +763,252 @@ function speakText(text){
   window.speechSynthesis.cancel();
 
   const utterance = new SpeechSynthesisUtterance(text);
-
   utterance.lang = "es-AR";
   utterance.rate = 1;
-  utteranc
+  utterance.pitch = 1;
+
+  window.speechSynthesis.speak(utterance);
+}
+
+function startVoiceRecognition(){
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if(!SpeechRecognition){
+    setStatus(
+      "Este navegador no admite reconocimiento de voz. Probá con Chrome."
+    );
+    return;
+  }
+
+  if(!recognition){
+    recognition = new SpeechRecognition();
+    recognition.lang = "es-AR";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    recognition.onstart = () => {
+      setStatus("Escuchando... hablá ahora.");
+      $("micButton").textContent = "🎙️ ESCUCHANDO...";
+    };
+
+    recognition.onresult = event => {
+      let transcript = "";
+
+      for(
+        let i = event.resultIndex;
+        i < event.results.length;
+        i++
+      ){
+        transcript += event.results[i][0].transcript;
+      }
+
+      input.value = transcript.trim();
+    };
+
+    recognition.onerror = event => {
+      setStatus(
+        "Error de reconocimiento de voz: " + event.error
+      );
+    };
+
+    recognition.onend = () => {
+      $("micButton").textContent = "🎙️ HABLAR";
+    };
+  }
+
+  try {
+    recognition.start();
+  } catch(error){
+    setStatus(
+      "No se pudo iniciar el micrófono. Intentá nuevamente."
+    );
+  }
+}
+
+function stopVoice(){
+  if(recognition){
+    try {
+      recognition.stop();
+    } catch(error){}
+  }
+
+  if("speechSynthesis" in window){
+    window.speechSynthesis.cancel();
+  }
+
+  $("micButton").textContent = "🎙️ HABLAR";
+  setStatus("Voz detenida.");
+}
+
+function saveChat(){
+  if(saveHistory()){
+    setStatus("Conversación guardada en este dispositivo.");
+  }
+}
+
+function exportChat(){
+  if(!messages.length){
+    setStatus("No hay conversación para exportar.");
+    return;
+  }
+
+  const content = messages.map(item =>
+    (item.role === "user" ? "USUARIO" : "GENESIS IA") +
+    "\n" + item.content
+  ).join("\n\n");
+
+  const blob = new Blob(
+    [content],
+    {type:"text/plain;charset=utf-8"}
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "GENESIS-IA-conversacion.txt";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(url);
+}
+
+function clearHistory(){
+  if(!confirm(
+    "¿Querés borrar el historial de esta cuenta en este dispositivo?"
+  )){
+    return;
+  }
+
+  messages = [];
+
+  try {
+    localStorage.removeItem(historyKey());
+  } catch(error){}
+
+  box.innerHTML = "";
+  addMessage(
+    "assistant",
+    "Saludos. Soy GENESIS IA. ¿En qué puedo ayudarte?"
+  );
+
+  updateHistoryInfo();
+  setStatus("Historial de esta cuenta borrado.");
+}
+
+async function initializeGenesis(){
+  $("signUp").addEventListener("click", signUp);
+  $("signIn").addEventListener("click", signIn);
+  $("signOut").addEventListener("click", signOut);
+
+  $("saveMemory").addEventListener("click", saveMemory);
+  $("saveConversationMemory").addEventListener(
+    "click",
+    saveConversationAsMemory
+  );
+
+  $("saveChat").addEventListener("click", saveChat);
+  $("exportChat").addEventListener("click", exportChat);
+  $("clearHistory").addEventListener("click", clearHistory);
+
+  $("micButton").addEventListener(
+    "click",
+    startVoiceRecognition
+  );
+
+  $("stopVoice").addEventListener("click", stopVoice);
+
+  $("form").addEventListener("submit", event => {
+    event.preventDefault();
+
+    const text = input.value.trim();
+
+    if(!text) return;
+
+    input.value = "";
+    sendMessage(text);
+  });
+
+  loadHistory();
+
+  if(
+    window.supabase &&
+    typeof window.supabase.createClient === "function"
+  ){
+    try {
+      supabaseClient = window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY,
+        {
+          auth:{
+            persistSession:true,
+            autoRefreshToken:true,
+            detectSessionInUrl:true
+          }
+        }
+      );
+
+      const {data, error} =
+        await supabaseClient.auth.getSession();
+
+      if(error) throw error;
+
+      if(data.session && data.session.user){
+        showAccount(data.session.user);
+        setAuthStatus("Sesión recuperada correctamente.");
+        await loadMemories();
+      } else {
+        showAccount(null);
+        setAuthStatus("Todavía no iniciaste sesión.");
+      }
+
+      supabaseClient.auth.onAuthStateChange(
+        async (event, session) => {
+          if(session && session.user){
+            showAccount(session.user);
+
+            if(event === "SIGNED_IN" ||
+               event === "TOKEN_REFRESHED"){
+              await loadMemories();
+            }
+          } else if(event === "SIGNED_OUT"){
+            memoryItems = [];
+            showAccount(null);
+          }
+        }
+      );
+
+    } catch(error){
+      supabaseClient = null;
+      setAuthStatus(
+        "Error de conexión con la cuenta: " + error.message
+      );
+    }
+  } else {
+    setAuthStatus(
+      "No se pudo cargar la biblioteca de Supabase."
+    );
+  }
+
+  await Promise.all([
+    checkServer(),
+    loadProviders()
+  ]);
+}
+
+if(document.readyState === "loading"){
+  document.addEventListener(
+    "DOMContentLoaded",
+    initializeGenesis,
+    {once:true}
+  );
+} else {
+  initializeGenesis();
+}
+</script>
+</body>
+</html>
+
