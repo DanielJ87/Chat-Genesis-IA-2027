@@ -536,7 +536,81 @@ async function loadProviders(){
   }
 }
 
+
 async function sendMessage(text){
+  const outgoing = [
+    ...messages,
+    {role:"user", content:text}
+  ].slice(-20);
+
+  sendButton.disabled = true;
+  sendButton.textContent = "GENESIS ESTÁ RESPONDIENDO...";
+  setStatus("Conectando con la inteligencia artificial...");
+
+  try {
+    const response = await fetch(API_BASE + "/api/chat", {
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Accept":"application/json"
+      },
+      body:JSON.stringify({
+        messages:outgoing,
+        provider:providerSelect.value || "auto"
+      })
+    });
+
+    const data = await readJSON(response);
+
+    const answer =
+      data.reply ||
+      data.answer ||
+      data.response;
+
+    if(typeof answer !== "string" || !answer.trim()){
+      throw new Error(
+        "El servidor no devolvió una respuesta válida."
+      );
+    }
+
+    messages.push(
+      {role:"user", content:text},
+      {role:"assistant", content:answer}
+    );
+
+    messages = messages.slice(-100);
+
+    addMessage("user", text);
+    addMessage("assistant", answer);
+
+    saveHistory();
+    updateHistoryInfo();
+
+    setStatus(
+      "Respuesta recibida · " +
+      (data.providerName || data.provider || "GENESIS IA") +
+      (data.fallback ? " · RESPALDO AUTOMÁTICO" : "")
+    );
+
+    speakText(answer);
+
+  } catch(error) {
+    messages.push({role:"user", content:text});
+    addMessage("user", text);
+
+    saveHistory();
+    updateHistoryInfo();
+
+    setStatus(
+      "No se pudo obtener respuesta: " + error.message
+    );
+
+  } finally {
+    sendButton.disabled = false;
+    sendButton.textContent = "✧ ENVIAR MENSAJE";
+  }
+}
+  
   const outgoing = [
     ...messages,
     {role:"user", content:text}
