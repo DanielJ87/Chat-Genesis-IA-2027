@@ -1,25 +1,17 @@
-
 {
-  "name": "genesis-ia",
-  "version": "4.0.0",
-  "private": true,
+  "name": "zuri-ia",
+  "version": "5.0.0",
   "type": "module",
+  "description": "ZURI IA v5.0 — Plataforma completa compatible con Web, PWA, Capacitor y Node.js",
+  "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "android:add": "cap add android",
-    "android:sync": "cap sync android"
-  },
-  "engines": {
-    "node": ">=18.17.0"
+    "dev": "node --watch server.js"
   },
   "dependencies": {
-    "@capacitor/core": "^6.2.1",
-    "@capacitor/android": "^6.2.1",
+    "@google/genai": "^1.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
     "express": "^4.21.2"
-  },
-  "devDependencies": {
-    "@capacitor/cli": "^6.2.1"
   }
 }
-
-
