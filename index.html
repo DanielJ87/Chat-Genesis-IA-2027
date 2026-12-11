@@ -187,7 +187,7 @@ function showAccount(user){
 }
 
 async function refreshSession(){
- const {data,error}=await supabaseClient.auth.getSession();
+ const {data,error}=await withTimeout(supabaseClient.auth.getSession(),12000,"Supabase tardó demasiado en recuperar tu sesión.");
  if(error) throw error;
  showAccount(data.session?data.session.user:null);
 }
@@ -207,11 +207,14 @@ async function signIn(){
  const email=$("email").value.trim(), password=$("password").value;
  if(!email||!password){setAuthStatus("Ingresá tu correo y contraseña.");return;}
  setAuthStatus("Iniciando sesión...");
- const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
- if(error){setAuthStatus("No se pudo iniciar sesión: "+error.message);return;}
- showAccount(data.user);
- setAuthStatus("Sesión iniciada correctamente.");
- await loadMemories();
+ try{
+  const {data,error}=await withTimeout(supabaseClient.auth.signInWithPassword({email,password}),15000,"El inicio de sesión tardó demasiado. Revisá tu conexión e intentá nuevamente.");
+  if(error)throw error;
+  showAccount(data.user);
+  setAuthStatus("Sesión iniciada correctamente. Cargando tus recuerdos...");
+  // La entrada a la cuenta no depende de que la consulta de recuerdos termine.
+  void loadMemories();
+ }catch(error){setAuthStatus("No se pudo iniciar sesión: "+(error.message||"Error de conexión."));}
 }
 async function signOut(){
  if(!supabaseClient)return;
@@ -225,15 +228,24 @@ async function signOut(){
 }
 
 async function loadMemories(){
- if(!currentUser){memoryItems=[];renderMemory();return;}
+ if(!currentUser||!supabaseClient){memoryItems=[];renderMemory();return;}
+ const requestedUserId=currentUser.id;
  $("memoryStatus").textContent="CARGANDO TUS RECUERDOS...";
- const {data,error}=await supabaseClient.from("genesis_memories")
-  .select("id,content,created_at,updated_at")
-  .eq("user_id",currentUser.id)
-  .order("created_at",{ascending:false});
- if(error){$("memoryStatus").textContent="Error al cargar recuerdos: "+error.message;return;}
- memoryItems=data||[];
- renderMemory();
+ try{
+  const {data,error}=await withTimeout(supabaseClient.from("genesis_memories")
+   .select("id,content,created_at,updated_at")
+   .eq("user_id",requestedUserId)
+   .order("created_at",{ascending:false}),12000,"La carga de recuerdos tardó demasiado.");
+  if(error)throw error;
+  // No mezclar resultados si se cerró sesión o cambió la cuenta mientras cargaba.
+  if(!currentUser||currentUser.id!==requestedUserId)return;
+  memoryItems=data||[];
+  renderMemory();
+ }catch(error){
+  if(currentUser&&currentUser.id===requestedUserId){
+   $("memoryStatus").textContent="No se pudieron cargar los recuerdos: "+(error.message||"Error de conexión.");
+  }
+ }
 }
 function renderMemory(){
  const list=$("memoryList");
@@ -319,53 +331,7 @@ async function loadProviders(){
   available.filter(p=>p.id!=="auto").forEach(p=>{const option=document.createElement("option");option.value=p.id;option.textContent=String(p.name||p.id).toUpperCase();select.appendChild(option);});
   if(!available.some(p=>p.id!=="auto"))select.innerHTML='<option value="auto">AUTOMÁTICO · SERVIDOR SIN IA CONFIGURADA</option>';
  }catch(e){
-  select.innerHTML='<option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option><option value="groq">GROQ (SI ESTÁ CONFIGURADO)</option><option value="gemini">GEMINI (SI ESTÁ CONFIGURADO)</option>';
- }
-}
-async function saveConversationAsMemory(){
- if(!supabaseClient){$("memoryStatus").textContent="La conexión de memoria no está disponible.";return;}
- if(!currentUser){$("memoryStatus").textContent="Iniciá sesión para guardar esta conversación en tu memoria.";return;}
- const recent=messages.slice(-12);
- if(!recent.length){$("memoryStatus").textContent="Todavía no hay conversación para resumir.";return;}
- const summary="Registro de conversación guardado manualmente en GENESIS IA:\n"+recent.map(m=>(m.role==="user"?"Usuario":"GENESIS IA")+": "+m.content).join("\n").slice(0,7000);
- $("saveConversationMemory").disabled=true;
- const {error}=await supabaseClient.from("genesis_memories")delete().eq("id",id).eq("user_id",currentUser.id);
- if(error){alert("No se pudo borrar: "+error.message);return;}
- await loadMemories();
-}
-
-function speakText(text){
- if(!("speechSynthesis" in window)){statusBox.textContent="La lectura en voz alta no está disponible en este navegador.";return;}
- window.speechSynthesis.cancel();
- const utterance=new SpeechSynthesisUtterance(text);
- utterance.lang="es-AR";utterance.rate=1;utterance.pitch=1;
- utterance.onstart=()=>{speaking=true;};
- utterance.onend=()=>{speaking=false;};
- utterance.onerror=()=>{speaking=false;};
- window.speechSynthesis.speak(utterance);
-}
-function setupSpeech(){
- const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
- const mic=$("micButton");
- if(!SpeechRecognition){mic.disabled=true;mic.textContent="🎙️ VOZ NO DISPONIBLE";return;}
- recognition=new SpeechRecognition();recognition.lang="es-AR";recognition.interimResults=false;recognition.maxAlternatives=1;
- recognition.onresult=(event)=>{const spoken=event.results?.[0]?.[0]?.transcript||"";if(spoken){input.value=(input.value?input.value+" ":"")+spoken;input.focus();}};
- recognition.onerror=(event)=>{statusBox.textContent="No se pudo reconocer la voz: "+(event.error||"intentá nuevamente");mic.disabled=false;};
- recognition.onend=()=>{mic.disabled=false;mic.textContent="🎙️ HABLAR";};
- mic.addEventListener("click",()=>{try{mic.disabled=true;mic.textContent="ESCUCHANDO...";recognition.start();}catch(e){mic.disabled=false;statusBox.textContent="El micrófono ya está activo o no tiene permiso.";}});
-}
-async function loadProviders(){
- const select=$("provider");
- try{
-  const response=await fetch(API_BASE+"/api/providers",{headers:{Accept:"application/json"}});
-  const data=await readJSON(response);
-  const available=(data.providers||[]).filter(p=>p.available);
-  select.innerHTML="";
-  const auto=document.createElement("option");auto.value="auto";auto.textContent="AUTOMÁTICO · MEJOR DISPONIBLE";select.appendChild(auto);
-  available.filter(p=>p.id!=="auto").forEach(p=>{const option=document.createElement("option");option.value=p.id;option.textContent=String(p.name||p.id).toUpperCase();select.appendChild(option);});
-  if(!available.some(p=>p.id!=="auto"))select.innerHTML='<option value="auto">AUTOMÁTICO · SERVIDOR SIN IA CONFIGURADA</option>';
- }catch(e){
-  select.innerHTML='<option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option><option value="groq">GROQ (SI ESTÁ CONFIGURADO)</option><option value="gemini">GEMINI (SI ESTÁ CONFIGURADO)</option>';
+  select.innerHTML='<option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option><option value="groq">GROQ (SI ESTÁ CONFIGURADO)</option><option value="gemini">GEMINI (SI ESTÁ CONFIGCONFIGURADO)</option>';
  }
 }
 async function saveConversationAsMemory(){
@@ -458,24 +424,31 @@ $("form").addEventListener("submit",async e=>{
 async function initialize(){
  loadHistory();
  setupSpeech();
- loadProviders();
- checkServer();
- if(!window.supabase||!window.supabase.createClient){
-  $("authStatus").textContent="No se pudo cargar la conexión de Supabase. El chat y el historial local pueden seguir funcionando, pero la memoria en la nube requiere conexión.";
+ // El chat y los proveedores deben seguir funcionando aunque Supabase no responda.
+ void loadProviders();
+ void checkServer();
+ if(!window.supabase||typeof window.supabase.createClient!=="function"){
+  setAuthStatus("No se pudo cargar la conexión de Supabase. El chat y el historial local siguen disponibles.");
   return;
  }
- supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
- try{await refreshSession();if(currentUser)await loadMemories();}
- catch(e){setAuthStatus("Error al conectar con la cuenta: "+e.message);}
- supabaseClient.auth.onAuthStateChange(async(_event,session)=>{
-  const previous=currentUser&&currentUser.id;
-  const next=session?session.user:null;
-  if((next&&next.id)!==previous){
-   showAccount(next);
-   if(next)await loadMemories();
-   else{memoryItems=[];memoryInput.value="";renderMemory();}
-  }
- });
+ try{
+  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  // El callback debe ser síncrono: nunca esperar consultas de red dentro de onAuthStateChange.
+  supabaseClient.auth.onAuthStateChange((_event,session)=>{
+   const next=session?session.user:null;
+   const previousId=currentUser?currentUser.id:null;
+   const nextId=next?next.id:null;
+   if(nextId!==previousId){
+    showAccount(next);
+    if(next){setTimeout(()=>{void loadMemories();},0);}
+    else{memoryItems=[];memoryInput.value="";renderMemory();}
+   }
+  });
+  await refreshSession();
+  if(currentUser)void loadMemories();
+ }catch(e){
+  setAuthStatus("No se pudo conectar con la cuenta: "+(e.message||"Error de conexión."));
+ }
 }
 initialize();
 </script>
