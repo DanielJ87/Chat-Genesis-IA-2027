@@ -1,4 +1,4 @@
-export class ZuriV5Evolution {
+export class ZuriV15Evolution {
   constructor({ baseUrl = ".", onProposal, onEvent } = {}) {
     this.baseUrl = baseUrl.replace(/\/$/, "");
     this.onProposal = onProposal || (() => {});
