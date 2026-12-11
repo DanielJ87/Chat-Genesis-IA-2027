@@ -1,7 +1,12 @@
 {
-  "appId": "com.danielj87.zuriia",
-  "appName": "ZURI IA",
+  "appId": "com.genesisia.app",
+  "appName": "GENESIS IA",
   "webDir": "www",
-  "bundledWebRuntime": false
+  "server": {
+    "url": "https://chat-g-nesis-ia-5.onrender.com",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
 }
-
