@@ -3,7 +3,7 @@ import path from "node:path";
 
 const app = express();
 const PORT = process.env.PORT || 10000;
-const VERSION = "15.0.0";
+const VERSION = "15.1.0";
 const APP_DIR = process.cwd();
 
 app.disable("x-powered-by");
@@ -106,6 +106,8 @@ function argentinaDateTime() {
 function systemPrompt(searchContext = "") {
   let prompt = [
     "Sos GENESIS IA, un asistente personal inteligente.",
+    "No afirmes que generaste, adjuntaste o reprodujiste imágenes, stickers, videos o música si una herramienta real no lo hizo. Si la función no está conectada, explicá claramente que todavía no está habilitada.",
+    "No inventes el nombre de canciones, autores, fuentes, enlaces ni acciones que no hayas realizado.",
     "Respondé en español claro, natural y respetuoso.",
     "Ayudá con explicaciones útiles, detalladas y ordenadas.",
     "Adaptá las respuestas al contexto de la conversación.",
@@ -366,7 +368,10 @@ app.get("/api/capabilities", (_req, res) => {
       output: "browser_speech_synthesis_when_supported"
     },
     memory: { status: "supabase_frontend_integration" },
-    images: { status: "not_enabled" }
+    images: { status: "not_enabled", note: "Requiere integrar y configurar un proveedor de generación de imágenes." },
+    stickers: { status: "not_enabled", note: "Se habilitarán mediante el servicio de imágenes." },
+    video: { status: "not_enabled", note: "Requiere integrar un proveedor de generación de video y configurar credenciales." },
+    subscriptions: { status: "not_enabled", plans: ["basico", "plus_avanzado"], billing: "not_configured" }
   });
 });
 
