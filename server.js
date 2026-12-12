@@ -533,7 +533,7 @@ app.post("/api/media/image", async (req, res) => {
       body: JSON.stringify({
         model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
         promptText,
-        ratio: "1920:1080"
+        ratio: "1424:800"
       })
     });
 
