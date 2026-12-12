@@ -514,7 +514,7 @@ app.post("/api/media/image", async (req, res) => {
   if (!promptText) return res.status(400).json({ success: false, error: "Escribí una descripción para la imagen." });
   if (!checkMediaLimit(req)) return res.status(429).json({ success: false, error: "Se alcanzó el límite temporal de generaciones desde esta conexión. Probá más tarde." });
   try {
-    runwayRequest("/text_to_image", {
+runwayRequest("/text_to_image", {
   method: "POST",
   body: JSON.stringify({
     model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
