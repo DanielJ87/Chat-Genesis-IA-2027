@@ -999,12 +999,7 @@ app.post("/api/files/edit", async (req, res) => {
   }
 });
 
-// ==========================================
-// INICIO DEL SERVIDOR
-// ==========================================
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`GENESIS IA ${VERSION} funcionando en el puerto ${PORT}`);
-});
+
 
 // La clave permanece exclusivamente en Render.
 // La generación puede consumir créditos del proveedor.
