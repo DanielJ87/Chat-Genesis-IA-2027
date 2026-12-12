@@ -330,6 +330,7 @@ app.get("/health", (_req, res) => {
     message: "Servidor funcionando",
     online: true,
     aiConfigured: providers.length > 0,
+    mediaConfigured: Boolean(process.env.RUNWAYML_API_SECRET),
     providers
   });
 });
@@ -368,9 +369,9 @@ app.get("/api/capabilities", (_req, res) => {
       output: "browser_speech_synthesis_when_supported"
     },
     memory: { status: "supabase_frontend_integration" },
-    images: { status: "not_enabled", note: "Requiere integrar y configurar un proveedor de generación de imágenes." },
-    stickers: { status: "not_enabled", note: "Se habilitarán mediante el servicio de imágenes." },
-    video: { status: "not_enabled", note: "Requiere integrar un proveedor de generación de video y configurar credenciales." },
+    images: { status: process.env.RUNWAYML_API_SECRET ? "configured" : "needs_api_key", provider: "Runway" },
+    stickers: { status: process.env.RUNWAYML_API_SECRET ? "configured" : "needs_api_key", provider: "Runway (imagen base; diseño tipo sticker mediante prompt)" },
+    video: { status: process.env.RUNWAYML_API_SECRET ? "configured" : "needs_api_key", provider: "Runway" },
     subscriptions: { status: "not_enabled", plans: ["basico", "plus_avanzado"], billing: "not_configured" }
   });
 });
@@ -456,36 +457,80 @@ app.post("/api/chat", async (req, res) => {
 });
 
 // ==========================================
-// RUTA NO ENCONTRADA Y ERRORES
+// GENERACION DE IMAGENES Y VIDEOS - RUNWAY
+// La clave permanece exclusivamente en Render.
+// La generación puede consumir créditos del proveedor.
 // ==========================================
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    error: "Ruta no encontrada.",
-    service: "GENESIS IA",
-    version: VERSION
-  });
-});
+const RUNWAY_BASE = "https://api.dev.runwayml.com/v1";
+const RUNWAY_VERSION = "2024-11-06";
+const mediaRequests = new Map();
+const MEDIA_LIMIT_PER_HOUR = 8;
 
-app.use((error, _req, res, _next) => {
-  console.error("Error del servidor:", error);
-  if (error.type === "entity.parse.failed") {
-    return res.status(400).json({
-      success: false,
-      error: "El mensaje recibido no tiene un formato JSON válido."
-    });
+function mediaClientIp(req) {
+  return String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+}
+function checkMediaLimit(req) {
+  const key = mediaClientIp(req);
+  const now = Date.now();
+  const recent = (mediaRequests.get(key) || []).filter(t => now - t < 60 * 60 * 1000);
+  if (recent.length >= MEDIA_LIMIT_PER_HOUR) return false;
+  recent.push(now);
+  mediaRequests.set(key, recent);
+  return true;
+}
+async function runwayRequest(endpoint, options = {}) {
+  if (!process.env.RUNWAYML_API_SECRET) {
+    const error = new Error("Falta configurar RUNWAYML_API_SECRET en las variables privadas de Render.");
+    error.status = 503;
+    throw error;
   }
-  return res.status(500).json({
-    success: false,
-    error: "Error interno del servidor.",
-    service: "GENESIS IA",
-    version: VERSION
-  });
+  const response = await fetchWithTimeout(`${RUNWAY_BASE}${endpoint}`, {
+    ...options,
+    headers: {
+      "Authorization": `Bearer ${process.env.RUNWAYML_API_SECRET}`,
+      "X-Runway-Version": RUNWAY_VERSION,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  }, 30000);
+  const raw = await response.text();
+  let data = {};
+  try { data = raw ? JSON.parse(raw) : {}; }
+  catch { throw new Error("Runway devolvió una respuesta inválida."); }
+  if (!response.ok) {
+    const message = data?.error?.message || data?.message || data?.error || `Error HTTP ${response.status}`;
+    const error = new Error(`Runway: ${message}`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+function mediaPrompt(value) {
+  if (typeof value !== "string") return "";
+  return value.trim().slice(0, 1000);
+}
+app.post("/api/media/image", async (req, res) => {
+  const promptText = mediaPrompt(req.body?.prompt);
+  if (!promptText) return res.status(400).json({ success: false, error: "Escribí una descripción para la imagen." });
+  if (!checkMediaLimit(req)) return res.status(429).json({ success: false, error: "Se alcanzó el límite temporal de generaciones desde esta conexión. Probá más tarde." });
+  try {
+    const task = await runwayRequest("/text_to_image", {
+      method: "POST",
+      body: JSON.stringify({
+        model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
+        promptText,
+        ratio: req.body?.ratio === "9:16" ? "800:1424" : req.body?.ratio === "16:9" ? "1424:800" : "1024:1024"
+      })
+    });
+    const taskId = task.id || task.taskId;
+    if (!taskId) throw new Error("Runway no devolvió el identificador de la tarea.");
+    res.json({ success: true, taskId, type: "image", status: task.status || "PENDING", provider: "Runway" });
+  } catch (error) {
+    console.error("GENESIS IA - Runway imagen:", error.message);
+    res.status(error.status || 502).json({ success: false, error: error.message });
+  }
 });
-
-// ==========================================
-// INICIAR SERVIDOR (SIEMPRE AL FINAL)
-// ==========================================
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`GENESIS IA ${VERSION} funcionando en el puerto ${PORT}`);
-});
+app.post("/api/media/video", async (req, res) => {
+  const promptText = mediaPrompt(req.body?.prompt);
+  if (!promptText) return res.status(400).json({ success: false, error: "Escribí una descripción para el video." });
+  if (!checkMediaLimit(req)) return res.status(429).json({ success: false, error: "Se alcanzó el límite temporal de generaciones desde esta c
