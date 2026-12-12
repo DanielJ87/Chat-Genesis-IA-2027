@@ -58,7 +58,74 @@ button{background:#7657e8;border-radius:13px;padding:13px 15px;transition:filter
 #status{color:#bdb2f6}.help{color:#aeb1bd;font-size:13px}footer{color:#858897;letter-spacing:1px}
 @media(min-width:850px){#messages{height:52vh}.panel{padding:24px 28px}}
 @media(max-width:520px){header{padding-top:14px}.core{width:54px;height:54px}main{padding:8px}.panel{border-radius:16px}.user{margin-left:3%}.bot{margin-right:2%}.msg{font-size:14px}}
+/* MENSAJES SEPARADOS Y COPIA INDIVIDUAL */
+#messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overscroll-behavior: contain;
+  -webkit-user-select: none;
+  user-select: none;
+}
 
+.msg {
+  display: flex;
+  flex-direction: column;
+  width: fit-content;
+  max-width: min(88%, 760px);
+  margin: 0;
+  gap: 9px;
+}
+
+.msg.user {
+  align-self: flex-end;
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.msg.bot {
+  align-self: flex-start;
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.msg-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+
+.msg-tools {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.msg-copy {
+  border: 1px solid #68749a;
+  border-radius: 8px;
+  background: rgba(255,255,255,.07);
+  color: inherit;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.msg-copy:active {
+  transform: scale(.97);
+}
+
+@media(max-width:520px) {
+  .msg {
+    max-width: 94%;
+  }
+
+  .msg-copy {
+    padding: 6px 11px;
+  }
+ }
 </style>
 </head>
 <body>
@@ -79,12 +146,63 @@ button{background:#7657e8;border-radius:13px;padding:13px 15px;transition:filter
 <button type="button" id="signUp">CREAR CUENTA</button>
 <button type="button" id="signIn" class="secondary">INICIAR SESIÓN</button>
 </div>
-<p class="help" id="authStatus">Todavía no iniciaste sesión.</p>
-</div>
-<div class="authbox hidden" id="userPanel">
-<p id="userLabel" class="help"></p>
-<button type="button" id="signOut" class="secondary">CERRAR SESIÓN</button>
-</div>
+function addMessage(role,content){
+ const div=document.createElement("div");
+ div.className="msg "+(role==="user"?"user":"bot");
+
+ const body=document.createElement("div");
+ body.className="msg-content";
+ body.textContent=String(content??"");
+
+ const tools=document.createElement("div");
+ tools.className="msg-tools";
+
+ const copy=document.createElement("button");
+ copy.type="button";
+ copy.className="msg-copy";
+ copy.textContent="⧉ COPIAR";
+ copy.setAttribute("aria-label","Copiar este mensaje");
+
+ copy.addEventListener("click",async()=>{
+  const textToCopy=body.innerText||body.textContent||"";
+
+  try{
+   if(navigator.clipboard&&window.isSecureContext){
+    await navigator.clipboard.writeText(textToCopy);
+   }else{
+    const area=document.createElement("textarea");
+    area.value=textToCopy;
+    area.setAttribute("readonly","");
+    area.style.position="fixed";
+    area.style.opacity="0";
+    document.body.appendChild(area);
+    area.select();
+
+    const copied=document.execCommand("copy");
+    area.remove();
+
+    if(!copied)throw new Error("No se pudo copiar");
+   }
+
+   copy.textContent="✓ COPIADO";
+   setTimeout(()=>{
+    copy.textContent="⧉ COPIAR";
+   },1400);
+
+  }catch(error){
+   copy.textContent="NO SE PUDO COPIAR";
+   setTimeout(()=>{
+    copy.textContent="⧉ COPIAR";
+   },1800);
+  }
+ });
+
+ tools.appendChild(copy);
+ div.appendChild(body);
+ div.appendChild(tools);
+ box.appendChild(div);
+ box.scrollTop=box.scrollHeight;
+}
 
 <select id="provider">
 <option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option>
