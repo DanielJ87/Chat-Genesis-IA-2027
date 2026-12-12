@@ -1006,6 +1006,210 @@ app.post("/api/files/edit", async (req, res) => {
 // ==========================================
 const RUNWAY_BASE = "https://api.dev.runwayml.com/v1";
 const RUNWAY_VERSION = "2024-11-06";
+D
+Daniel's workspace
+
+
+
+d
+Projects
+
+
+Chat-G-nesis-IA-5
+
+Logs
+
+Your free instance will spin down with inactivity, which can delay requests by 50 seconds or more.
+Upgrade now
+Newer logs may be unavailable because a recent deploy failed. View recent events.
+
+Application logs
+Search
+Search logs
+
+
+Last hour
+
+
+
+10:37:12 AM
+==> Detected service running on port 10000
+Menu
+10:37:12 AM
+==> Docs on specifying a port: https://render.com/docs/web-services#port-binding
+10:58:01 AM
+npm error path /app
+10:58:01 AM
+npm error command failed
+10:58:01 AM
+npm error signal SIGTERM
+10:58:01 AM
+npm error command sh -c node server.js
+10:58:01 AM
+npm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-12T13_32_03_694Z-debug-0.log
+10:59:34 AM
+==> Deploying...
+10:59:34 AM
+==> Setting WEB_CONCURRENCY=1 by default, based on available CPUs in the instance
+10:59:40 AM
+10:59:40 AM
+> genesis-ia@15.2.0 start
+10:59:40 AM
+> node server.js
+10:59:40 AM
+10:59:40 AM
+file:///app/server.js:1012
+10:59:40 AM
+const RUNWAY_BASE = "https://api.dev.runwayml.com/v1";
+10:59:40 AM
+      ^
+10:59:40 AM
+10:59:40 AM
+SyntaxError: Identifier 'RUNWAY_BASE' has already been declared
+10:59:40 AM
+    at compileSourceTextModule (node:internal/modules/esm/utils:346:16)
+10:59:40 AM
+    at ModuleLoader.moduleStrategy (node:internal/modules/esm/translators:146:18)
+10:59:40 AM
+    at #translate (node:internal/modules/esm/loader:497:12)
+10:59:40 AM
+    at ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:544:27)
+10:59:40 AM
+    at async ModuleJob._link (node:internal/modules/esm/module_job:148:19)
+10:59:40 AM
+10:59:40 AM
+Node.js v20.20.2
+10:59:42 AM
+==> Exited with status 1
+10:59:42 AM
+==> Common ways to troubleshoot your deploy: https://render.com/docs/troubleshooting-deploys
+10:59:42 AM
+==> Instance srv-dc7jje15efls739rrefg-szzxc restarted
+10:59:43 AM
+10:59:43 AM
+> genesis-ia@15.2.0 start
+10:59:43 AM
+> node server.js
+10:59:43 AM
+10:59:43 AM
+file:///app/server.js:1012
+10:59:43 AM
+const RUNWAY_BASE = "https://api.dev.runwayml.com/v1";
+10:59:43 AM
+      ^
+10:59:43 AM
+10:59:43 AM
+SyntaxError: Identifier 'RUNWAY_BASE' has already been declared
+10:59:43 AM
+    at compileSourceTextModule (node:internal/modules/esm/utils:346:16)
+10:59:43 AM
+    at ModuleLoader.moduleStrategy (node:internal/modules/esm/translators:146:18)
+10:59:43 AM
+    at #translate (node:internal/modules/esm/loader:497:12)
+10:59:43 AM
+    at ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:544:27)
+10:59:43 AM
+    at async ModuleJob._link (node:internal/modules/esm/module_job:148:19)
+10:59:43 AM
+10:59:43 AM
+Node.js v20.20.2
+10:59:47 AM
+10:59:47 AM
+> genesis-ia@15.2.0 start
+10:59:47 AM
+> node server.js
+10:59:47 AM
+10:59:49 AM
+GENESIS IA 15.2.0 funcionando en el puerto 10000
+11:14:37 AM
+==> Port scan timeout reached, no open ports detected. Bind your service to at least one port. If you don't need to receive traffic on any port, create a background worker instead.
+11:14:37 AM
+==> Docs on specifying a port: https://render.com/docs/web-services#port-binding
+11:22:16 AM
+npm error path /app
+11:22:16 AM
+npm error command failed
+11:22:16 AM
+npm error signal SIGTERM
+11:22:16 AM
+npm error command sh -c node server.js
+11:22:16 AM
+npm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-12T13_59_46_790Z-debug-0.log
+11:24:04 AM
+==> Deploying...
+11:24:04 AM
+==> Setting WEB_CONCURRENCY=1 by default, based on available CPUs in the instance
+11:24:10 AM
+11:24:10 AM
+SyntaxError: Identifier 'RUNWAY_BASE' has already been declared
+11:24:10 AM
+    at compileSourceTextModule (node:internal/modules/esm/utils:346:16)
+11:24:10 AM
+    at ModuleLoader.moduleStrategy (node:internal/modules/esm/translators:146:18)
+11:24:10 AM
+    at #translate (node:internal/modules/esm/loader:497:12)
+11:24:10 AM
+    at ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:544:27)
+11:24:10 AM
+    at async ModuleJob._link (node:internal/modules/esm/module_job:148:19)
+11:24:10 AM
+11:24:10 AM
+Node.js v20.20.2
+11:24:12 AM
+==> Exited with status 1
+11:24:12 AM
+==> Common ways to troubleshoot your deploy: https://render.com/docs/troubleshooting-deploys
+11:24:12 AM
+==> Instance srv-dc7jje15efls739rrefg-blz98 restarted
+11:24:13 AM
+11:24:13 AM
+> genesis-ia@15.2.0 start
+11:24:13 AM
+> node server.js
+11:24:13 AM
+11:24:13 AM
+file:///app/server.js:1007
+11:24:13 AM
+const RUNWAY_BASE = "https://api.dev.runwayml.com/v1";
+11:24:13 AM
+      ^
+11:24:13 AM
+11:24:13 AM
+SyntaxError: Identifier 'RUNWAY_BASE' has already been declared
+11:24:13 AM
+    at compileSourceTextModule (node:internal/modules/esm/utils:346:16)
+11:24:13 AM
+    at ModuleLoader.moduleStrategy (node:internal/modules/esm/translators:146:18)
+11:24:13 AM
+    at #translate (node:internal/modules/esm/loader:497:12)
+11:24:13 AM
+    at ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:544:27)
+11:24:13 AM
+    at async ModuleJob._link (node:internal/modules/esm/module_job:148:19)
+11:24:13 AM
+11:24:13 AM
+Node.js v20.20.2
+11:24:18 AM
+11:24:18 AM
+> genesis-ia@15.2.0 start
+11:24:18 AM
+> node server.js
+11:24:18 AM
+11:24:19 AM
+GENESIS IA 15.2.0 funcionando en el puerto 10000
+/
+
+Overview
+Build Logs
+Linked Services
+Menu
+Build not found
+This build may have been deleted, or the link may be incorrect.
+0 services selected:
+
+Move
+
+  
 const mediaRequests = new Map();
 const MEDIA_LIMIT_PER_HOUR = 8;
 
@@ -1053,10 +1257,13 @@ function mediaPrompt(value) {
   return value.trim().slice(0, 1000);
 }
 app.post("/api/media/image", async (req, res) => {
-  const promptText = mediaPrompt(req.body?.prompt);
-  if (!promptText) return res.status(400).json({ success: false, error: "Escribí una descripción para la imagen." });
-  if (!checkMediaLimit(req)) return res.status(429).json({ success: false, error: "Se alcanzó el límite temporal de generaciones desde esta conexión. Probá más tarde." });
   try {
+    if (!checkMediaLimit(req)) {
+      return res.status(429).json({
+        success: false,
+        error: "Se alcanzó el límite de 8 generaciones por hora. Probá más tarde."
+      });
+    }
     const task = await runwayRequest("/text_to_image", {
       method: "POST",
       body: JSON.stringify({
