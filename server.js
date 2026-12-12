@@ -545,9 +545,9 @@ app.post("/api/media/video", async (req, res) => {
       success: false,
       error: "Se alcanzó el límite temporal de generaciones desde esta cuenta."
     });
-      const result = await runwayRequest("/text_to_video", {
-      promptText
-    });
+  }
+
+  try {
     const result = await runwayRequest("/text_to_video", {
       promptText
     });
