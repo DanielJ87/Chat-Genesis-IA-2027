@@ -463,88 +463,43 @@ app.post("/api/chat", async (req, res) => {
 });
 
 // ==========================================
-// GENERACION DE IMAGENES Y VIDEOS - RUNWAY
-// La clave permanece exclusivamente en Render.
-// La generación puede consumir créditos del proveedor.
+// GENERACION DE VIDEOS - RUNWAY
 // ==========================================
-const RUNWAY_BASE = "https://api.dev.runwayml.com/v1";
-const RUNWAY_VERSION = "2024-11-06";
-const mediaRequests = new Map();
-const MEDIA_LIMIT_PER_HOUR = 8;
 
-function mediaClientIp(req) {
-  return String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
-}
-function checkMediaLimit(req) {
-  const key = mediaClientIp(req);
-  const now = Date.now();
-  const recent = (mediaRequests.get(key) || []).filter(t => now - t < 60 * 60 * 1000);
-  if (recent.length >= MEDIA_LIMIT_PER_HOUR) return false;
-  recent.push(now);
-  mediaRequests.set(key, recent);
-  return true;
-}
-async function runwayRequest(endpoint, options = {}) {
-  if (!process.env.RUNWAYML_API_SECRET) {
-    const error = new Error("Falta configurar RUNWAYML_API_SECRET en las variables privadas de Render.");
-    error.status = 503;
-    throw error;
-  }
-  const response = await fetchWithTimeout(`${RUNWAY_BASE}${endpoint}`, {
-    ...options,
-    headers: {
-      "Authorization": `Bearer ${process.env.RUNWAYML_API_SECRET}`,
-      "X-Runway-Version": RUNWAY_VERSION,
-      "Content-Type": "application/json",
-      ...(options.headers || {})
-    }
-  }, 30000);
-  const raw = await response.text();
-  let data = {};
-  try { data = raw ? JSON.parse(raw) : {}; }
-  catch { throw new Error("Runway devolvió una respuesta inválida."); }
-  if (!response.ok) {
-    const message = data?.error?.message || data?.message || data?.error || `Error HTTP ${response.status}`;
-    const error = new Error(`Runway: ${message}`);
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
-function mediaPrompt(value) {
-  if (typeof value !== "string") return "";
-  return value.trim().slice(0, 1000);
-}
-
-app.post("/api/media/image", async (req, res) => {
+app.post("/api/media/video", async (req, res) => {
   const promptText = mediaPrompt(req.body?.prompt);
 
   if (!promptText) {
     return res.status(400).json({
       success: false,
-      error: "Escribí una descripción para la imagen."
+      error: "Escribí una descripción para el video."
     });
   }
 
   if (!checkMediaLimit(req)) {
     return res.status(429).json({
       success: false,
-      error: "Se alcanzó el límite temporal de generaciones. Probá más tarde."
+      error: "Se alcanzó el límite temporal de generaciones."
     });
   }
 
+  const ratio = req.body?.ratio === "9:16"
+    ? "720:1280"
+    : "1280:720";
+
+  const duration = Math.max(
+    2,
+    Math.min(10, Math.round(Number(req.body?.duration) || 5))
+  );
+
   try {
-    const task = await runwayRequest("/text_to_image", {
+    const task = await runwayRequest("/text_to_video", {
       method: "POST",
       body: JSON.stringify({
-        model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
+        model: process.env.RUNWAY_VIDEO_MODEL || "seedance2_5",
         promptText,
-        ratio: req.body?.ratio === "9:16"
-          ? "768:1360"
-          : req.body?.ratio === "16:9"
-            ? "1360:768"
-            : "1024:1024",
-        referenceImages: []
+        ratio,
+        duration
       })
     });
 
@@ -557,17 +512,52 @@ app.post("/api/media/image", async (req, res) => {
     return res.json({
       success: true,
       taskId,
-      type: "image",
+      type: "video",
       status: task.status || "PENDING",
       provider: "Runway"
     });
 
   } catch (error) {
-    console.error("GENESIS IA - Runway imagen:", error.message);
+    console.error("GENESIS IA - Runway video:", error.message);
 
     return res.status(error.status || 502).json({
       success: false,
-      error: error.message || "No se pudo generar la imagen."
+      error: error.message || "No se pudo generar el video."
+    });
+  }
+});
+
+// ==========================================
+// CONSULTAR ESTADO DE IMAGENES Y VIDEOS
+// ==========================================
+
+app.get("/api/media/tasks/:id", async (req, res) => {
+  const taskId = String(req.params.id || "").trim();
+
+  try {
+    const task = await runwayRequest(
+      "/tasks/" + encodeURIComponent(taskId),
+      { method: "GET" }
+    );
+
+    const output = Array.isArray(task.output)
+      ? task.output
+      : [];
+
+    return res.json({
+      success: true,
+      taskId,
+      status: task.status || "PENDING",
+      outputUrl: output[0] || null,
+      failure: task.failure || null
+    });
+
+  } catch (error) {
+    console.error("GENESIS IA - Estado Runway:", error.message);
+
+    return res.status(error.status || 502).json({
+      success: false,
+      error: error.message || "No se pudo consultar la tarea."
     });
   }
 });
