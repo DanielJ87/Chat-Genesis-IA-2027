@@ -295,11 +295,10 @@ async function callClaude(messages, searchContext = "") {
       "anthropic-version": "2023-06-01"
     },
     body: JSON.stringify({
-      model: MODELS.anthropic,
-      max_tokens: 2048,
-      system: systemPrompt(searchContext),
-      messages
-    })
+  model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
+  promptText,
+  ratio: "1024:1024"
+})
   });
   const data = await readJson(response, "anthropic");
   const reply = (data.content || []).filter(part => part.type === "text")
