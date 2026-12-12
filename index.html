@@ -176,6 +176,21 @@ function setAuthStatus(message){ $("authStatus").textContent = message; }
 function historyKey(){ return HISTORY_PREFIX + (currentUser ? currentUser.id : "guest"); }
 function readStorage(key,fallback){ try { const v=localStorage.getItem(key); return v===null?fallback:v; } catch(e){ return fallback; } }
 function writeStorage(key,value){ try { localStorage.setItem(key,value); return true; } catch(e){ statusBox.textContent="No se pudo guardar en este dispositivo."; return false; } }
+ 
+// Evita que las operaciones de Supabase queden esperando indefinidamente.
+function withTimeout(promise, ms, message){
+ let timer;
+ return Promise.race([
+  Promise.resolve(promise),
+  new Promise((_, reject)=>{
+   timer=setTimeout(
+    ()=>reject(new Error(message || "La operación tardó demasiado.")),
+    ms
+   );
+  })
+ ]).finally(()=>clearTimeout(timer));
+}
+ 
 
 function addMessage(role,content){
  const div=document.createElement("div");
