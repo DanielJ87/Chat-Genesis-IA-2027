@@ -514,13 +514,13 @@ app.post("/api/media/image", async (req, res) => {
   if (!promptText) return res.status(400).json({ success: false, error: "Escribí una descripción para la imagen." });
   if (!checkMediaLimit(req)) return res.status(429).json({ success: false, error: "Se alcanzó el límite temporal de generaciones desde esta conexión. Probá más tarde." });
   try {
-    const task = await runwayRequest("/text_to_image", {
-      method: "POST",
-      body: JSON.stringify({
-        model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
-        promptText,
-        ratio: req.body?.ratio === "9:16" ? "800:1424" : req.body?.ratio === "16:9" ? "1424:800" : "1024:1024"
-      })
+    runwayRequest("/text_to_image", {
+  method: "POST",
+  body: JSON.stringify({
+    model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
+    promptText
+  })
+});
     });
     const taskId = task.id || task.taskId;
     if (!taskId) throw new Error("Runway no devolvió el identificador de la tarea.");
