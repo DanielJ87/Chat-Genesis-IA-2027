@@ -464,7 +464,548 @@ app.post("/api/chat", async (req, res) => {
 });
 
 // ==========================================
-// GENERACION DE IMAGENES Y VIDEOS - RUNWAY
+
+// ==========================================
+// IMAGENES Y VIDEOS - RUNWAY
+// La clave permanece exclusivamente en Render.
+// ==========================================
+const RUNWAY_BASE = "https://api.dev.runwayml.com/v1";
+const RUNWAY_VERSION = "2024-11-06";
+
+async function runwayRequest(endpoint, options = {}) {
+  if (!process.env.RUNWAYML_API_SECRET) {
+    const error = new Error("Falta configurar RUNWAYML_API_SECRET en Render.");
+    error.status = 503;
+    throw error;
+  }
+
+  const response = await fetchWithTimeout(`${RUNWAY_BASE}${endpoint}`, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${process.env.RUNWAYML_API_SECRET}`,
+      "X-Runway-Version": RUNWAY_VERSION,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  }, 30000);
+
+  const raw = await response.text();
+  let data = {};
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new Error("Runway devolvió una respuesta inválida.");
+  }
+
+  if (!response.ok) {
+    const detail = data?.error?.message || data?.message ||
+      data?.error || `Error HTTP ${response.status}`;
+
+    let message = `Runway: ${detail}`;
+    if (/credit|balance|payment|quota|insufficient/i.test(String(detail))) {
+      message = "Runway no tiene créditos disponibles suficientes o tu plan no permite esta generación. Revisá tu cuenta y saldo.";
+    }
+
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+
+  return data;
+}
+
+function mediaPrompt(value) {
+  return typeof value === "string" ? value.trim().slice(0, 1000) : "";
+}
+
+function runwayTaskResponse(task, type) {
+  const taskId = task?.id || task?.taskId;
+  if (!taskId) throw new Error("Runway no devolvió el identificador de la tarea.");
+
+  return {
+    success: true,
+    taskId,
+    type,
+    status: task.status || "PENDING",
+    estimatedCost: task.estimatedCost || null,
+    provider: "Runway"
+  };
+}
+
+// Crear imagen
+app.post("/api/media/image", async (req, res) => {
+  try {
+    const promptText = mediaPrompt(req.body?.prompt);
+    if (!promptText) {
+      return res.status(400).json({
+        success: false,
+        error: "Escribí una descripción para la imagen."
+      });
+    }
+
+    const ratios = {
+      "1:1": "960:960",
+      "16:9": "1280:720",
+      "9:16": "720:1280"
+    };
+
+    const task = await runwayRequest("/text_to_image", {
+      method: "POST",
+      body: JSON.stringify({
+        model: process.env.RUNWAY_IMAGE_MODEL || "gen4_image",
+        promptText,
+        ratio: ratios[req.body?.ratio] || "960:960"
+      })
+    });
+
+    return res.json(runwayTaskResponse(task, "image"));
+  } catch (error) {
+    console.error("Runway imagen:", error.message);
+    return res.status(error.status || 502).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+// Crear video desde texto
+app.post("/api/media/video", async (req, res) => {
+  try {
+    const promptText = mediaPrompt(req.body?.prompt);
+    if (!promptText) {
+      return res.status(400).json({
+        success: false,
+        error: "Escribí una descripción para el video."
+      });
+    }
+
+    const duration = Number(req.body?.duration);
+    if (![5, 10].includes(duration)) {
+      return res.status(400).json({
+        success: false,
+        error: "La duración debe ser de 5 o 10 segundos."
+      });
+    }
+
+    const ratios = {
+      "1:1": "960:960",
+      "16:9": "1280:720",
+      "9:16": "720:1280"
+    };
+
+    const task = await runwayRequest("/text_to_video", {
+      method: "POST",
+      body: JSON.stringify({
+        model: process.env.RUNWAY_VIDEO_MODEL || "seedance2_5",
+        promptText,
+        ratio: ratios[req.body?.ratio] || "1280:720",
+        duration
+      })
+    });
+
+    return res.json(runwayTaskResponse(task, "video"));
+  } catch (error) {
+    console.error("Runway video:", error.message);
+    return res.status(error.status || 502).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+// Consultar el estado y resultado de una tarea
+app.get("/api/media/tasks/:id", async (req, res) => {
+  try {
+    const id = String(req.params.id || "");
+
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      return res.status(400).json({
+        success: false,
+        error: "Identificador de tarea inválido."
+      });
+    }
+
+    const task = await runwayRequest(`/tasks/${encodeURIComponent(id)}`, {
+      method: "GET"
+    });
+
+    const output = Array.isArray(task.output) ? task.output[0] : task.output;
+    const outputUrl = typeof output === "string"
+      ? output
+      : output?.url || output?.uri || task.outputUrl || null;
+
+    return res.json({
+      success: true,
+      id: task.id,
+      status: task.status || "UNKNOWN",
+      outputUrl,
+      failure: task.failure || task.error || null,
+      estimatedCost: task.estimatedCost || null
+    });
+  } catch (error) {
+    console.error("Runway consulta:", error.message);
+    return res.status(error.status || 502).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+// ==========================================
+// LECTURA DE ARCHIVOS Y DOCUMENTOS
+// ==========================================
+const uploadDocument = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 }
+});
+
+function htmlToText(html) {
+  return String(html || "")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+    .replace(/<\/(p|div|h[1-6]|li|tr|br|section|article)>/gi, "\n")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n\s*\n/g, "\n\n")
+    .trim();
+}
+
+async function extractDocumentText(buffer, filename, contentType = "") {
+  const ext = path.extname(filename || "").toLowerCase();
+
+  if (ext === ".pdf" || contentType.includes("application/pdf")) {
+    const parsed = await pdfParse(buffer);
+    return parsed.text || "";
+  }
+
+  if (ext === ".docx" ||
+      contentType.includes("wordprocessingml")) {
+    const parsed = await mammoth.extractRawText({ buffer });
+    return parsed.value || "";
+  }
+
+  if ([
+    ".txt", ".md", ".csv", ".json", ".html", ".htm",
+    ".xml", ".js", ".css", ".py", ".java", ".ts",
+    ".jsx", ".tsx", ".sql", ".log"
+  ].includes(ext) ||
+      contentType.startsWith("text/") ||
+      contentType.includes("json") ||
+      contentType.includes("xml")) {
+    const text = buffer.toString("utf8");
+    return ext === ".html" || ext === ".htm" ||
+      contentType.includes("html") ? htmlToText(text) : text;
+  }
+
+  throw new Error("Formato no compatible. Usá PDF, DOCX, TXT, MD, CSV, JSON, HTML, XML o código de texto.");
+}
+
+app.post("/api/files/read", (req, res) => {
+  uploadDocument.single("file")(req, res, async error => {
+    try {
+      if (error) {
+        const status = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+        return res.status(status).json({
+          success: false,
+          error: error.code === "LIMIT_FILE_SIZE"
+            ? "El archivo supera el límite de 10 MB."
+            : error.message
+        });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({
+          success: false,
+          error: "No se recibió ningún archivo."
+        });
+      }
+
+      const extracted = await extractDocumentText(
+        req.file.buffer,
+        req.file.originalname,
+        req.file.mimetype || ""
+      );
+
+      const content = extracted.trim();
+      if (!content) {
+        return res.status(422).json({
+          success: false,
+          error: "No se encontró texto legible. Si es un PDF escaneado, necesita OCR."
+        });
+      }
+
+      return res.json({
+        success: true,
+        name: req.file.originalname,
+        content: content.slice(0, 50000),
+        truncated: content.length > 50000
+      });
+    } catch (err) {
+      console.error("Lectura de archivo:", err.message);
+      return res.status(422).json({
+        success: false,
+        error: err.message || "No se pudo leer el archivo."
+      });
+    }
+  });
+});
+
+// ==========================================
+// LECTURA SEGURA DE ENLACES PUBLICOS
+// ==========================================
+function isPrivateAddress(address) {
+  const ipVersion = net.isIP(address);
+
+  if (ipVersion === 4) {
+    const p = address.split(".").map(Number);
+    return p[0] === 10 ||
+      p[0] === 127 ||
+      (p[0] === 169 && p[1] === 254) ||
+      (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
+      (p[0] === 192 && p[1] === 168) ||
+      p[0] === 0;
+  }
+
+  if (ipVersion === 6) {
+    const a = address.toLowerCase();
+    return a === "::1" || a === "::" ||
+      a.startsWith("fc") || a.startsWith("fd") ||
+      a.startsWith("fe80:") || a.startsWith("::ffff:127.") ||
+      a.startsWith("::ffff:10.") ||
+      a.startsWith("::ffff:192.168.");
+  }
+
+  return true;
+}
+
+async function validatePublicUrl(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("El enlace no es válido.");
+  }
+
+  if (!["http:", "https:"].includes(url.protocol) ||
+      url.username || url.password) {
+    throw new Error("Solo se permiten enlaces HTTP o HTTPS públicos.");
+  }
+
+  const host = url.hostname.toLowerCase();
+  if (host === "localhost" || host.endsWith(".localhost") ||
+      host.endsWith(".local")) {
+    throw new Error("No se permiten direcciones locales.");
+  }
+
+  const addresses = net.isIP(host)
+    ? [{ address: host }]
+    : await dns.lookup(host, { all: true });
+
+  if (!addresses.length || addresses.some(item => isPrivateAddress(item.address))) {
+    throw new Error("El enlace apunta a una dirección privada o no permitida.");
+  }
+
+  return url;
+}
+
+async function readLimitedResponse(response, maxBytes) {
+  const chunks = [];
+  let total = 0;
+
+  for await (const chunk of response.body) {
+    total += chunk.length;
+    if (total > maxBytes) {
+      throw new Error("El contenido del enlace supera el límite permitido.");
+    }
+    chunks.push(chunk);
+  }
+
+  return Buffer.concat(chunks);
+}
+
+async function fetchPublicDocument(value) {
+  let current = value;
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const url = await validatePublicUrl(current);
+
+    const response = await fetchWithTimeout(url.toString(), {
+      method: "GET",
+      redirect: "manual",
+      headers: {
+        "User-Agent": "GENESIS-IA-Document-Reader/1.0",
+        Accept: "text/html,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      }
+    }, 25000);
+
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get("location");
+      if (!location) throw new Error("El enlace redirigió sin indicar destino.");
+      current = new URL(location, url).toString();
+      continue;
+    }
+
+    if (!response.ok) {
+      throw new Error(`No se pudo abrir el enlace. Error HTTP ${response.status}.`);
+    }
+
+    const declaredSize = Number(response.headers.get("content-length") || 0);
+    if (declaredSize > 5 * 1024 * 1024) {
+      throw new Error("El archivo enlazado supera el límite de 5 MB.");
+    }
+
+    const buffer = await readLimitedResponse(response, 5 * 1024 * 1024);
+    const type = (response.headers.get("content-type") || "").toLowerCase();
+
+    let content;
+    if (type.includes("pdf")) {
+      content = await extractDocumentText(buffer, "enlace.pdf", type);
+    } else if (type.includes("wordprocessingml")) {
+      content = await extractDocumentText(buffer, "enlace.docx", type);
+    } else if (type.includes("html")) {
+      const html = buffer.toString("utf8");
+      content = htmlToText(html);
+    } else if (type.startsWith("text/") || type.includes("json") || type.includes("xml")) {
+      content = buffer.toString("utf8");
+    } else {
+      throw new Error("El enlace no contiene una página o documento compatible.");
+    }
+
+    const clean = String(content || "").trim();
+    if (!clean) throw new Error("El enlace no contiene texto legible.");
+
+    return {
+      content: clean.slice(0, 50000),
+      truncated: clean.length > 50000,
+      title: url.hostname,
+      url: url.toString()
+    };
+  }
+
+  throw new Error("El enlace tiene demasiadas redirecciones.");
+}
+
+// Mantener este nombre porque coincide con index.html
+app.post("/api/files/read-link", async (req, res) => {
+  try {
+    const value = String(req.body?.url || "").trim();
+    if (!value) {
+      return res.status(400).json({
+        success: false,
+        error: "Pegá un enlace público."
+      });
+    }
+
+    const result = await fetchPublicDocument(value);
+    return res.json({ success: true, ...result });
+  } catch (error) {
+    console.error("Lectura de enlace:", error.message);
+    return res.status(422).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+// ==========================================
+// EDICION DE DOCUMENTOS CON IA
+// ==========================================
+app.post("/api/files/edit", async (req, res) => {
+  try {
+    const content = String(req.body?.content || "").trim();
+    const instruction = String(req.body?.instruction || "").trim();
+    const requested = String(req.body?.provider || "auto").toLowerCase();
+
+    if (!content || !instruction) {
+      return res.status(400).json({
+        success: false,
+        error: "Falta el documento o la instrucción de edición."
+      });
+    }
+
+    if (content.length > 30000 || instruction.length > 2000) {
+      return res.status(413).json({
+        success: false,
+        error: "El documento o la instrucción supera el límite permitido."
+      });
+    }
+
+    const configured = configuredProviders();
+    if (!configured.length) {
+      return res.status(503).json({
+        success: false,
+        error: "No hay proveedores de IA configurados."
+      });
+    }
+
+    let order = configured;
+    if (requested !== "auto") {
+      if (!PROVIDER_ORDER.includes(requested)) {
+        return res.status(400).json({
+          success: false,
+          error: "El proveedor solicitado no es válido."
+        });
+      }
+      if (!configured.includes(requested)) {
+        return res.status(400).json({
+          success: false,
+          error: `${providerLabel(requested)} no está configurado.`
+        });
+      }
+      order = [requested, ...configured.filter(name => name !== requested)];
+    }
+
+    const messages = [{
+      role: "user",
+      content:
+        "Editá el siguiente documento siguiendo las instrucciones. " +
+        "Devolvé solamente el documento completo modificado, sin comentarios antes ni después.\n\n" +
+        "INSTRUCCIONES:\n" + instruction +
+        "\n\nDOCUMENTO:\n" + content
+    }];
+
+    const errors = [];
+    for (const name of order) {
+      try {
+        const edited = await runProvider(name, messages);
+        return res.json({
+          success: true,
+          content: edited,
+          provider: name,
+          providerName: providerLabel(name)
+        });
+      } catch (error) {
+        errors.push(`${providerLabel(name)}: ${error.message}`);
+      }
+    }
+
+    return res.status(502).json({
+      success: false,
+      error: "No se pudo editar el documento con los proveedores disponibles.",
+      details: errors
+    });
+  } catch (error) {
+    console.error("Edición de documento:", error.message);
+    return res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+// ==========================================
+// INICIO DEL SERVIDOR
+// ==========================================
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`GENESIS IA ${VERSION} funcionando en el puerto ${PORT}`);
+});
+
 // La clave permanece exclusivamente en Render.
 // La generación puede consumir créditos del proveedor.
 // ==========================================
