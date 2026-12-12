@@ -1064,9 +1064,7 @@ const RUNWAY_BASE = "https://api.dev.runwayml.com/v1";
       ^
 10:59:40 AM
 10:59:40 AM
-SyntaxError: Identifier 'RUNWAY_BASE' has already been declared
-10:59:40 AM
-    at compileSourceTextModule (node:internal/modules/esm/utils:346:16)
+at compileSourceTextModule (node:internal/modules/esm/utils:346:16)
 10:59:40 AM
     at ModuleLoader.moduleStrategy (node:internal/modules/esm/translators:146:18)
 10:59:40 AM
