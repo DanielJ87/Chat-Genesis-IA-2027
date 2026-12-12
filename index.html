@@ -58,74 +58,10 @@ button{background:#7657e8;border-radius:13px;padding:13px 15px;transition:filter
 #status{color:#bdb2f6}.help{color:#aeb1bd;font-size:13px}footer{color:#858897;letter-spacing:1px}
 @media(min-width:850px){#messages{height:52vh}.panel{padding:24px 28px}}
 @media(max-width:520px){header{padding-top:14px}.core{width:54px;height:54px}main{padding:8px}.panel{border-radius:16px}.user{margin-left:3%}.bot{margin-right:2%}.msg{font-size:14px}}
-/* MENSAJES SEPARADOS Y COPIA INDIVIDUAL */
-#messages {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overscroll-behavior: contain;
-  -webkit-user-select: none;
-  user-select: none;
-}
+.media-result{margin-top:10px;padding:10px;border:1px solid #343844;border-radius:12px;background:#11141b;overflow-wrap:anywhere;font-size:13px;color:#c9c7d8}
+.media-result img,.media-result video{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;border-radius:10px;margin-top:8px;background:#08090d}
+.media-result a{color:#b9a8ff;word-break:break-all}
 
-.msg {
-  display: flex;
-  flex-direction: column;
-  width: fit-content;
-  max-width: min(88%, 760px);
-  margin: 0;
-  gap: 9px;
-}
-
-.msg.user {
-  align-self: flex-end;
-  margin-left: auto;
-  margin-right: 0;
-}
-
-.msg.bot {
-  align-self: flex-start;
-  margin-left: 0;
-  margin-right: auto;
-}
-
-.msg-content {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  -webkit-user-select: text;
-  user-select: text;
-  cursor: text;
-}
-
-.msg-tools {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.msg-copy {
-  border: 1px solid #68749a;
-  border-radius: 8px;
-  background: rgba(255,255,255,.07);
-  color: inherit;
-  padding: 5px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.msg-copy:active {
-  transform: scale(.97);
-}
-
-@media(max-width:520px) {
-  .msg {
-    max-width: 94%;
-  }
-
-  .msg-copy {
-    padding: 6px 11px;
-  }
- }
 </style>
 </head>
 <body>
@@ -146,63 +82,12 @@ button{background:#7657e8;border-radius:13px;padding:13px 15px;transition:filter
 <button type="button" id="signUp">CREAR CUENTA</button>
 <button type="button" id="signIn" class="secondary">INICIAR SESIÓN</button>
 </div>
-function addMessage(role,content){
- const div=document.createElement("div");
- div.className="msg "+(role==="user"?"user":"bot");
-
- const body=document.createElement("div");
- body.className="msg-content";
- body.textContent=String(content??"");
-
- const tools=document.createElement("div");
- tools.className="msg-tools";
-
- const copy=document.createElement("button");
- copy.type="button";
- copy.className="msg-copy";
- copy.textContent="⧉ COPIAR";
- copy.setAttribute("aria-label","Copiar este mensaje");
-
- copy.addEventListener("click",async()=>{
-  const textToCopy=body.innerText||body.textContent||"";
-
-  try{
-   if(navigator.clipboard&&window.isSecureContext){
-    await navigator.clipboard.writeText(textToCopy);
-   }else{
-    const area=document.createElement("textarea");
-    area.value=textToCopy;
-    area.setAttribute("readonly","");
-    area.style.position="fixed";
-    area.style.opacity="0";
-    document.body.appendChild(area);
-    area.select();
-
-    const copied=document.execCommand("copy");
-    area.remove();
-
-    if(!copied)throw new Error("No se pudo copiar");
-   }
-
-   copy.textContent="✓ COPIADO";
-   setTimeout(()=>{
-    copy.textContent="⧉ COPIAR";
-   },1400);
-
-  }catch(error){
-   copy.textContent="NO SE PUDO COPIAR";
-   setTimeout(()=>{
-    copy.textContent="⧉ COPIAR";
-   },1800);
-  }
- });
-
- tools.appendChild(copy);
- div.appendChild(body);
- div.appendChild(tools);
- box.appendChild(div);
- box.scrollTop=box.scrollHeight;
-}
+<p class="help" id="authStatus">Todavía no iniciaste sesión.</p>
+</div>
+<div class="authbox hidden" id="userPanel">
+<p id="userLabel" class="help"></p>
+<button type="button" id="signOut" class="secondary">CERRAR SESIÓN</button>
+</div>
 
 <select id="provider">
 <option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option>
@@ -216,7 +101,18 @@ function addMessage(role,content){
 <div id="status">Sistema preparado.</div>
 <div class="authbox" id="creativeStatus" aria-live="polite">
  <strong>✨ CENTRO CREATIVO</strong>
- <p class="help">Chat, archivos e historial están disponibles según la configuración del servidor. La creación de imágenes, stickers y videos requiere conectar y probar servicios específicos; no se mostrará como activa hasta que funcione realmente.</p>
+ <p class="help">Creá imágenes y videos desde una descripción. Requiere configurar Runway en Render y disponer de créditos en ese servicio. Las claves nunca se guardan en la aplicación.</p>
+ <p class="help" id="mediaConfigStatus">Comprobando conexión del servicio creativo...</p>
+ <div class="section-title">🎨 CREAR IMÁGENES</div>
+ <textarea id="imagePrompt" placeholder="Describí la imagen que querés crear..." maxlength="1000"></textarea>
+ <div class="auth-actions"><select id="imageRatio"><option value="1:1">Cuadrada</option><option value="16:9">Horizontal 16:9</option><option value="9:16">Vertical 9:16</option></select><button type="button" id="generateImage">✨ GENERAR IMAGEN</button></div>
+ <div id="imageResult" class="media-result" aria-live="polite"></div>
+ <div class="section-title">🎬 CREAR VIDEOS</div>
+ <textarea id="videoPrompt" placeholder="Describí la escena, movimiento y ambiente del video..." maxlength="1000"></textarea>
+ <div class="auth-actions"><select id="videoRatio"><option value="16:9">Horizontal 16:9</option><option value="9:16">Vertical 9:16</option></select><select id="videoDuration"><option value="5">5 segundos</option><option value="8">8 segundos</option><option value="10">10 segundos</option></select></div>
+ <button type="button" id="generateVideo">🎬 GENERAR VIDEO</button>
+ <div id="videoResult" class="media-result" aria-live="polite"></div>
+ <p class="help">La generación es un servicio externo y puede tener costo por uso. Se inicia solo cuando tocás Generar. Límite preventivo: 8 solicitudes por hora y por conexión.</p>
  <p class="help">Los planes Básico y Plus Avanzado están previstos para una etapa posterior. Todavía no hay cobros ni suscripciones activas.</p>
 </div>
 
@@ -449,7 +345,7 @@ async function loadProviders(){
   available.filter(p=>p.id!=="auto").forEach(p=>{const option=document.createElement("option");option.value=p.id;option.textContent=String(p.name||p.id).toUpperCase();select.appendChild(option);});
   if(!available.some(p=>p.id!=="auto"))select.innerHTML='<option value="auto">AUTOMÁTICO · SERVIDOR SIN IA CONFIGURADA</option>';
  }catch(e){
-  select.innerHTML='<option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option><option value="groq">GROQ (SI ESTÁ CONFIGURADO)</option><option value="gemini">GEMINI (SI ESTÁ CONFIGCONFIGURADO)</option>';
+  select.innerHTML='<option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option><option value="groq">GROQ (SI ESTÁ CONFIGURADO)</option><option value="gemini">GEMINI (SI ESTÁ CONFIGURADO)</option>';
  }
 }
 async function saveConversationAsMemory(){
@@ -539,12 +435,68 @@ $("form").addEventListener("submit",async e=>{
  btn.disabled=false;input.focus();
 });
 
+async function waitForMediaTask(taskId, target, label){
+ target.textContent=label+" · procesando...";
+ const started=Date.now();
+ while(Date.now()-started<12*60*1000){
+  await new Promise(resolve=>setTimeout(resolve,5000));
+  const response=await fetch(API_BASE+"/api/media/tasks/"+encodeURIComponent(taskId),{headers:{Accept:"application/json"}});
+  const data=await readJSON(response);
+  const state=String(data.status||"").toUpperCase();
+  if(["SUCCEEDED","COMPLETED","SUCCESS"].includes(state)){
+   if(!data.outputUrl)throw new Error("La tarea terminó, pero Runway no devolvió un enlace de archivo.");
+   target.replaceChildren();
+   const link=document.createElement("a");link.href=data.outputUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Abrir archivo generado";target.appendChild(link);
+   if(label.toLowerCase().includes("imagen")){const img=document.createElement("img");img.src=data.outputUrl;img.alt="Imagen generada por GENESIS IA";img.loading="lazy";target.appendChild(img);}
+   else{const video=document.createElement("video");video.src=data.outputUrl;video.controls=true;video.playsInline=true;target.appendChild(video);}
+   return;
+  }
+  if(["FAILED","ERROR","CANCELLED"].includes(state))throw new Error(data.failure?.message||data.failure||"La generación no pudo completarse.");
+  target.textContent=label+" · "+(state||"procesando").toLowerCase()+"...";
+ }
+ throw new Error("La generación sigue pendiente. Podés volver a intentar consultar el estado más tarde.");
+}
+async function startMedia(type){
+ const isImage=type==="image";
+ const prompt=$(isImage?"imagePrompt":"videoPrompt").value.trim();
+ const target=$(isImage?"imageResult":"videoResult");
+ const button=$(isImage?"generateImage":"generateVideo");
+ if(!prompt){target.textContent=isImage?"Escribí qué imagen querés crear.":"Describí el video que querés crear.";return;}
+ button.disabled=true;target.textContent="Conectando con el servicio de creación...";
+ try{
+  const payload={prompt,ratio:$(isImage?"imageRatio":"videoRatio").value};
+  if(!isImage)payload.duration=Number($("videoDuration").value);
+  const response=await fetch(API_BASE+(isImage?"/api/media/image":"/api/media/video"),{
+   method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)
+  });
+  const data=await readJSON(response);
+  if(!data.taskId)throw new Error("El servicio no devolvió una tarea válida.");
+  await waitForMediaTask(data.taskId,target,isImage?"Imagen":"Video");
+ }catch(error){target.textContent="No se pudo generar: "+error.message;}
+ finally{button.disabled=false;}
+}
+$("generateImage").addEventListener("click",()=>void startMedia("image"));
+$("generateVideo").addEventListener("click",()=>void startMedia("video"));
+
+async function checkMediaConfiguration(){
+ const status=$("mediaConfigStatus");
+ const imageButton=$("generateImage"), videoButton=$("generateVideo");
+ imageButton.disabled=true;videoButton.disabled=true;
+ try{
+  const response=await fetch(API_BASE+"/health",{headers:{Accept:"application/json"}});
+  const data=await readJSON(response);
+  if(data.mediaConfigured){status.textContent="● RUNWAY CONECTADO · Podés generar imágenes y videos. El uso puede consumir créditos.";imageButton.disabled=false;videoButton.disabled=false;}
+  else{status.textContent="○ RUNWAY NO CONFIGURADO · En Render agregá RUNWAYML_API_SECRET y volvé a cargar la aplicación.";}
+ }catch(error){status.textContent="No se pudo comprobar Runway. Verificá que Render esté activo.";}
+}
+
 async function initialize(){
  loadHistory();
  setupSpeech();
  // El chat y los proveedores deben seguir funcionando aunque Supabase no responda.
  void loadProviders();
  void checkServer();
+ void checkMediaConfiguration();
  if(!window.supabase||typeof window.supabase.createClient!=="function"){
   setAuthStatus("No se pudo cargar la conexión de Supabase. El chat y el historial local siguen disponibles.");
   return;
