@@ -535,3 +535,16 @@ app.post("/api/media/image", async (req, res) => {
   } catch (error) {
     console.error("GENESIS IA - Runway imagen:", error.message);
     res.status(error.status || 502).json({ success: false, error:
+return res.status(500).json({
+    success: false,
+    error: "Error interno del servidor.",
+    service: "GENESIS IA",
+    version: VERSION
+  });
+});
+
+// ==========================================
+// INICIAR SERVIDOR (SIEMPRE AL FINAL)
+// ==========================================
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`GENESIS IA ${VERSION} funcionando en el puerto ${PORT}`);
