@@ -516,19 +516,63 @@ function mediaPrompt(value) {
   if (typeof value !== "string") return "";
   return value.trim().slice(0, 1000);
 }
+
 app.post("/api/media/image", async (req, res) => {
   const promptText = mediaPrompt(req.body?.prompt);
-  if (!promptText) return res.status(400).json({ success: false, error: "Escribí una descripción para la imagen." });
-  if (!checkMediaLimit(req)) return res.status(429).json({ success: false, error: "Se alcanzó el límite temporal de generaciones desde esta conexión. Probá más tarde." });
+
+  if (!promptText) {
+    return res.status(400).json({
+      success: false,
+      error: "Escribí una descripción para la imagen."
+    });
+  }
+
+  if (!checkMediaLimit(req)) {
+    return res.status(429).json({
+      success: false,
+      error: "Se alcanzó el límite temporal de generaciones. Probá más tarde."
+    });
+  }
+
   try {
     const task = await runwayRequest("/text_to_image", {
       method: "POST",
       body: JSON.stringify({
-                model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
+        model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
         promptText,
-        ratio: req.body?.ratio === "9:16" ? "768:1360" : req.body?.ratio === "16:9" ? "1360:768" : "1024:1024",
+        ratio: req.body?.ratio === "9:16"
+          ? "768:1360"
+          : req.body?.ratio === "16:9"
+            ? "1360:768"
+            : "1024:1024",
         referenceImages: []
+      })
     });
+
+    const taskId = task.id || task.taskId;
+
+    if (!taskId) {
+      throw new Error("Runway no devolvió el identificador de la tarea.");
+    }
+
+    return res.json({
+      success: true,
+      taskId,
+      type: "image",
+      status: task.status || "PENDING",
+      provider: "Runway"
+    });
+
+  } catch (error) {
+    console.error("GENESIS IA - Runway imagen:", error.message);
+
+    return res.status(error.status || 502).json({
+      success: false,
+      error: error.message || "No se pudo generar la imagen."
+    });
+  }
+});
+    
     
 const taskId = task.id || task.taskId;
 if (!taskId) throw new Error("Runway no devolvió el identificador de la tarea.");
