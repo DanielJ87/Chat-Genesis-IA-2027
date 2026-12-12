@@ -534,13 +534,14 @@ app.post("/api/media/image", async (req, res) => {
     res.json({ success: true, taskId, type: "image", status: task.status || "PENDING", provider: "Runway" });
   } catch (error) {
     console.error("GENESIS IA - Runway imagen:", error.message);
-    res.status(error.status || 502).json({ success: false, error:
-return res.status(500).json({
-    success: false,
-    error: "Error interno del servidor.",
-    service: "GENESIS IA",
-    version: VERSION
-  });
+      } catch (error) {
+    console.error("GENESIS IA - Runway imagen:", error.message);
+    res.status(error.status || 502).json({
+      success: false,
+      error: error.message || "No se pudo generar la imagen."
+    });
+  }
+});
 });
 
 // ==========================================
