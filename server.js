@@ -522,7 +522,7 @@ app.post("/api/media/image", async (req, res) => {
       })
     });
     const taskId = task.id || task.taskId;
-    if (!taskId) throw new Error("Runway no devolvió el identificador de la tarea.");
+        const taskId = task.id || task.taskId;
     res.json({ success: true, taskId, type: "image", status: task.status || "PENDING", provider: "Runway" });
   } catch (error) {
     console.error("GENESIS IA - Runway imagen:", error.message);
