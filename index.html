@@ -307,20 +307,225 @@ async function saveMemory(){
  const content=memoryInput.value.trim();
  if(!content){$("memoryStatus").textContent="Escribí un recuerdo antes de guardarlo.";return;}
  $("saveMemory").disabled=true;
- con// ==========================================
+ const {error}=await supabaseClient.from("genesis_memories").insert({user_id:currentUser.id,content});
+ $("saveMemory").disabled=false;
+ if(error){$("memoryStatus").textContent="No se pudo guardar: "+error.message;return;}
+ memoryInput.value="";
+ await loadMemories();
+ statusBox.textContent="Recuerdo guardado en tu cuenta de GENESIS IA.";
+}
+async function editMemory(item){
+ const updated=prompt("Modificá este recuerdo:",item.content);
+ if(updated===null)return;
+ if(!updated.trim()){alert("El recuerdo no puede quedar vacío.");return;}
+ const {error}=await supabaseClient.from("genesis_memories")
+  .update({content:updated.trim(),updated_at:new Date().toISOString()})
+  .eq("id",item.id).eq("user_id",currentUser.id);
+ if(error){alert("No se pudo modificar: "+error.message);return;}
+ await loadMemories();
+}
+async function deleteMemory(id){
+ if(!confirm("¿Querés borrar este recuerdo de tu cuenta?"))return;
+ const {error}=await supabaseClient.from("genesis_memories")
+  .delete().eq("id",id).eq("user_id",currentUser.id);
+ if(error){alert("No se pudo borrar: "+error.message);return;}
+ await loadMemories();
+}
+
+function speakText(text){
+ if(!("speechSynthesis" in window)){statusBox.textContent="La lectura en voz alta no está disponible en este navegador.";return;}
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang="es-AR";utterance.rate=1;utterance.pitch=1;
+ utterance.onstart=()=>{speaking=true;};
+ utterance.onend=()=>{speaking=false;};
+ utterance.onerror=()=>{speaking=false;};
+ window.speechSynthesis.speak(utterance);
+}
+function setupSpeech(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const mic=$("micButton");
+ if(!SpeechRecognition){mic.disabled=true;mic.textContent="🎙️ VOZ NO DISPONIBLE";return;}
+ recognition=new SpeechRecognition();recognition.lang="es-AR";recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.onresult=(event)=>{const spoken=event.results?.[0]?.[0]?.transcript||"";if(spoken){input.value=(input.value?input.value+" ":"")+spoken;input.focus();}};
+ recognition.onerror=(event)=>{statusBox.textContent="No se pudo reconocer la voz: "+(event.error||"intentá nuevamente");mic.disabled=false;};
+ recognition.onend=()=>{mic.disabled=false;mic.textContent="🎙️ HABLAR";};
+ mic.addEventListener("click",()=>{try{mic.disabled=true;mic.textContent="ESCUCHANDO...";recognition.start();}catch(e){mic.disabled=false;statusBox.textContent="El micrófono ya está activo o no tiene permiso.";}});
+}
+async function loadProviders(){
+ const select=$("provider");
+ try{
+  const response=await fetch(API_BASE+"/api/providers",{headers:{Accept:"application/json"}});
+  const data=await readJSON(response);
+  const available=(data.providers||[]).filter(p=>p.available);
+  select.innerHTML="";
+  const auto=document.createElement("option");auto.value="auto";auto.textContent="AUTOMÁTICO · MEJOR DISPONIBLE";select.appendChild(auto);
+  available.filter(p=>p.id!=="auto").forEach(p=>{const option=document.createElement("option");option.value=p.id;option.textContent=String(p.name||p.id).toUpperCase();select.appendChild(option);});
+  if(!available.some(p=>p.id!=="auto"))select.innerHTML='<option value="auto">AUTOMÁTICO · SERVIDOR SIN IA CONFIGURADA</option>';
+ }catch(e){
+  select.innerHTML='<option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option><option value="groq">GROQ (SI ESTÁ CONFIGURADO)</option><option value="gemini">GEMINI (SI ESTÁ CONFIGURADO)</option>';
+ }
+}
+async function saveConversationAsMemory(){
+ if(!supabaseClient){$("memoryStatus").textContent="La conexión de memoria no está disponible.";return;}
+ if(!currentUser){$("memoryStatus").textContent="Iniciá sesión para guardar esta conversación en tu memoria.";return;}
+ const recent=messages.slice(-12);
+ if(!recent.length){$("memoryStatus").textContent="Todavía no hay conversación para resumir.";return;}
+ const summary="Registro de conversación guardado manualmente en GENESIS IA:\n"+recent.map(m=>(m.role==="user"?"Usuario":"GENESIS IA")+": "+m.content).join("\n").slice(0,7000);
+ $("saveConversationMemory").disabled=true;
+ const {error}=await supabaseClient.from("genesis_memories").insert({user_id:currentUser.id,content:summary});
+ $("saveConversationMemory").disabled=false;
+ if(error){$("memoryStatus").textContent="No se pudo guardar la conversación: "+error.message;return;}
+ await loadMemories();statusBox.textContent="Conversación guardada en tu memoria personal.";
+}
+
+async function readJSON(response){
+ const raw=await response.text();let data={};
+ if(raw.trim()){
+  try{data=JSON.parse(raw);}catch(e){throw new Error("El servidor devolvió una respuesta inválida (HTTP "+response.status+").");}
+ }
+ if(!response.ok||data.success===false)throw new Error(data.error||data.message||"Error HTTP "+response.status);
+ return data;
+}
+async function checkServer(){
+ try{
+  const response=await fetch(API_BASE+"/health",{headers:{Accept:"application/json"}});
+  const data=await readJSON(response);
+  health.textContent=data.status==="ok"?"● SERVIDOR ACTIVO · CLAVES CONFIGURADAS: "+((data.providers||[]).join(" + ")||"ninguna"):"● SERVIDOR ACTIVO";
+ }catch(e){health.textContent="● NO SE PUDO CONECTAR CON EL SERVIDOR";}
+}
+
+$("signUp").addEventListener("click",signUp);
+$("saveConversationMemory").addEventListener("click",saveConversationAsMemory);
+$("stopVoice").addEventListener("click",()=>{if("speechSynthesis" in window)window.speechSynthesis.cancel();speaking=false;statusBox.textContent="Lectura en voz alta detenida.";});
+$("signIn").addEventListener("click",signIn);
+$("signOut").addEventListener("click",signOut);
+$("saveMemory").addEventListener("click",saveMemory);
+$("saveChat").addEventListener("click",()=>{if(saveHistory())statusBox.textContent="Conversación guardada.";});
+$("clearHistory").addEventListener("click",()=>{
+ if(!confirm("¿Borrar el historial guardado de esta cuenta en este dispositivo?"))return;
+ messages=[];box.innerHTML="";
+ addMessage("assistant","Historial borrado. Soy GENESIS IA. ¿En qué puedo ayudarte?");
+ saveHistory();updateHistoryInfo();statusBox.textContent="Historial borrado.";
+});
+$("exportChat").addEventListener("click",()=>{
+ if(!messages.length){alert("No hay conversaciones para exportar.");return;}
+ const content=messages.map(x=>(x.role==="user"?"USUARIO":"GENESIS IA")+":\n"+x.content).join("\n\n--------------------\n\n");
+ const url=URL.createObjectURL(new Blob([content],{type:"text/plain;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download="GENESIS_IA_conversacion.txt";
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+});
+
+$("form").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const text=input.value.trim();if(!text||btn.disabled)return;
+ messages.push({role:"user",content:text});addMessage("user",text);saveHistory();updateHistoryInfo();
+ input.value="";btn.disabled=true;statusBox.textContent="GENESIS IA está procesando tu mensaje...";
+ try{
+  let context="";
+  if(currentUser){
+   const {data,error}=await supabaseClient.from("genesis_memories")
+    .select("content").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(30);
+   if(error)throw new Error("No pude leer tu memoria: "+error.message);
+   memoryItems=data||[];
+   context=memoryItems.map(x=>x.content).join("\n");
+  }
+  const requestMessages=messages.slice(-20).map(x=>({role:x.role,content:x.content}));
+  if(context&&requestMessages.length){
+   const last=requestMessages[requestMessages.length-1];
+   if(last.role==="user")last.content="CONTEXTO DE MEMORIA PERSONAL DEL USUARIO:\n"+context+"\n\nUsá estos recuerdos solo cuando sean relevantes. No inventes datos.\n\nMENSAJE ACTUAL:\n"+last.content;
+  }
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),90000);
+  let response;
+  try{response=await fetch(API_BASE+"/api/chat",{
+   method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
+   body:JSON.stringify({provider:provider.value,messages:requestMessages}),signal:controller.signal
+  });}finally{clearTimeout(timeout);}
+  const data=await readJSON(response);
+  if(!data.reply)throw new Error(data.error||"El servidor no devolvió una respuesta.");
+  messages.push({role:"assistant",content:data.reply});saveHistory();addMessage("assistant",data.reply);updateHistoryInfo();
+  statusBox.textContent="Respuesta recibida · "+(data.providerName||data.provider||"GENESIS IA");
+  speakText(data.reply);
+ }catch(error){
+  const detail=error.name==="AbortError"?"El servidor tardó demasiado en responder. Intentá nuevamente.":error.message;
+  addMessage("assistant","No pude completar la respuesta. "+detail);
+  statusBox.textContent="Error de conexión. Intentá nuevamente.";
+ }
+ btn.disabled=false;input.focus();
+});
+
+async function waitForMediaTask(taskId, target, label){
+ target.textContent=label+" · procesando...";
+ const started=Date.now();
+ while(Date.now()-started<12*60*1000){
+  await new Promise(resolve=>setTimeout(resolve,5000));
+  const response=await fetch(API_BASE+"/api/media/tasks/"+encodeURIComponent(taskId),{headers:{Accept:"application/json"}});
+  const data=await readJSON(response);
+  const state=String(data.status||"").toUpperCase();
+  if(["SUCCEEDED","COMPLETED","SUCCESS"].includes(state)){
+   if(!data.outputUrl)throw new Error("La tarea terminó, pero Runway no devolvió un enlace de archivo.");
+   target.replaceChildren();
+   const link=document.createElement("a");link.href=data.outputUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Abrir archivo generado";target.appendChild(link);
+   if(label.toLowerCase().includes("imagen")){const img=document.createElement("img");img.src=data.outputUrl;img.alt="Imagen generada por GENESIS IA";img.loading="lazy";target.appendChild(img);}
+   else{const video=document.createElement("video");video.src=data.outputUrl;video.controls=true;video.playsInline=true;target.appendChild(video);}
+   return;
+  }
+  if(["FAILED","ERROR","CANCELLED"].includes(state))throw new Error(data.failure?.message||data.failure||"La generación no pudo completarse.");
+  target.textContent=label+" · "+(state||"procesando").toLowerCase()+"...";
+ }
+ throw new Error("La generación sigue pendiente. Podés volver a intentar consultar el estado más tarde.");
+}
+async function startMedia(type){
+ const isImage=type==="image";
+ const prompt=$(isImage?"imagePrompt":"videoPrompt").value.trim();
+ const target=$(isImage?"imageResult":"videoResult");
+ const button=$(isImage?"generateImage":"generateVideo");
+ if(!prompt){target.textContent=isImage?"Escribí qué imagen querés crear.":"Describí el video que querés crear.";return;}
+ button.disabled=true;target.textContent="Conectando con el servicio de creación...";
+ try{
+  const payload={prompt,ratio:$(isImage?"imageRatio":"videoRatio").value};
+  if(!isImage)payload.duration=Number($("videoDuration").value);
+  const response=await fetch(API_BASE+(isImage?"/api/media/image":"/api/media/video"),{
+   method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)
+  });
+  const data=await readJSON(response);
+  if(!data.taskId)throw new Error("El servicio no devolvió una tarea válida.");
+  await waitForMediaTask(data.taskId,target,isImage?"Imagen":"Video");
+ }catch(error){target.textContent="No se pudo generar: "+error.message;}
+ finally{button.disabled=false;}
+}
+$("generateImage").addEventListener("click",()=>void startMedia("image"));
+$("generateVideo").addEventListener("click",()=>void startMedia("video"));
+
+async function checkMediaConfiguration(){
+ const status=$("mediaConfigStatus");
+ const imageButton=$("generateImage"), videoButton=$("generateVideo");
+ imageButton.disabled=true;videoButton.disabled=true;
+ try{
+  const response=await fetch(API_BASE+"/health",{headers:{Accept:"application/json"}});
+  const data=await readJSON(response);
+  if(data.mediaConfigured){status.textContent="● RUNWAY CONECTADO · Podés generar imágenes y videos. El uso puede consumir créditos.";imageButton.disabled=false;videoButton.disabled=false;}
+  else{status.textContent="○ RUNWAY NO CONFIGURADO · Configurá la clave privada de Runway en Render y volvé a cargar la aplicación.";}
+ }catch(error){status.textContent="No se pudo comprobar Runway. Verificá que Render esté activo.";}
+}
+
+// ==========================================
 // HERRAMIENTAS DE DOCUMENTOS Y ENLACES
 // ==========================================
 function setDocumentStatus(message){ $("documentStatus").textContent = message; }
 async function readDocumentFile(){
  const file=$("documentFile").files?.[0];
  if(!file){setDocumentStatus("Primero seleccioná un archivo.");return;}
+ if(file.size>10*1024*1024){setDocumentStatus("El archivo supera el límite de 10 MB. Elegí uno más pequeño.");return;}
  const button=$("readDocument");button.disabled=true;setDocumentStatus("Leyendo archivo...");
  try{
   const formData=new FormData();formData.append("file",file);
   const response=await fetch(API_BASE+"/api/files/read",{method:"POST",body:formData});
   const data=await readJSON(response);
-  $("documentContent").value=data.content||"";
-  setDocumentStatus("Archivo leído: "+data.name+(data.truncated?" · contenido limitado a 50.000 caracteres":"")+". Revisá el texto antes de editar.");
+  if(typeof data.content!=="string"||!data.content.trim())throw new Error("El servidor no devolvió texto legible.");
+  $("documentContent").value=data.content;
+  setDocumentStatus("Archivo leído: "+(data.name||file.name)+(data.truncated?" · contenido limitado a 50.000 caracteres":"")+". Revisá el texto antes de editar.");
  }catch(error){setDocumentStatus("No se pudo leer: "+error.message);}
  finally{button.disabled=false;}
 }
@@ -330,19 +535,24 @@ async function readDocumentLink(){
  const button=$("readDocumentLink");button.disabled=true;setDocumentStatus("Consultando la página pública...");
  try{
   const response=await fetch(API_BASE+"/api/files/read-link",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({url})});
-  const data=await readJSON(response);$("documentContent").value=data.content||"";
-  setDocumentStatus("Página leída: "+(data.title||data.url)+". Revisá el contenido antes de editar.");
+  const data=await readJSON(response);
+  if(typeof data.content!=="string"||!data.content.trim())throw new Error("La página no devolvió texto legible.");
+  $("documentContent").value=data.content;
+  setDocumentStatus("Página leída: "+(data.title||data.url||url)+". Revisá el contenido antes de editar.");
  }catch(error){setDocumentStatus("No se pudo leer el enlace: "+error.message);}
  finally{button.disabled=false;}
 }
 async function editDocument(){
  const content=$("documentContent").value.trim(),instruction=$("documentInstruction").value.trim();
  if(!content||!instruction){setDocumentStatus("Pegá o leé un documento y escribí qué querés modificar.");return;}
+ if(content.length>30000){setDocumentStatus("El texto supera el límite de 30.000 caracteres para edición. Dividilo en partes más pequeñas.");return;}
  const button=$("editDocument");button.disabled=true;setDocumentStatus("La IA está trabajando sobre una copia del contenido...");
  try{
   const response=await fetch(API_BASE+"/api/files/edit",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({content,instruction,provider:provider.value})});
-  const data=await readJSON(response);$("documentContent").value=data.content||"";
-  setDocumentStatus("Documento modificado con "+(data.providerName||data.provider)+". El original seleccionado no se sobrescribe.");
+  const data=await readJSON(response);
+  if(typeof data.content!=="string"||!data.content.trim())throw new Error("El proveedor no devolvió el documento modificado.");
+  $("documentContent").value=data.content;
+  setDocumentStatus("Documento modificado con "+(data.providerName||data.provider||"IA")+". El original seleccionado no se sobrescribe.");
  }catch(error){setDocumentStatus("No se pudo modificar: "+error.message);}
  finally{button.disabled=false;}
 }
