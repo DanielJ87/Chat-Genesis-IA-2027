@@ -568,3 +568,7 @@ app.post("/api/media/video", async (req, res) => {
     });
   }
 });
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`GENESIS IA ${VERSION} funcionando en el puerto ${PORT}`);
+});
