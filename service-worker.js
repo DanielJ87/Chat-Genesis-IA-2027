@@ -1,4 +1,4 @@
-const CACHE_NAME = "genesis-ia-15-1-0-media";
+const CACHE_NAME = "genesis-ia-15-2-0-documents";
 const CORE = ["/", "/manifest.webmanifest"];
 
 self.addEventListener("install", event => {
@@ -37,3 +37,4 @@ self.addEventListener("fetch", event => {
     }))
   );
 });
+  
