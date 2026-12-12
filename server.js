@@ -496,9 +496,10 @@ async function runwayRequest(endpoint, options = {}) {
   const raw = await response.text();
   let data = {};
   try { data = raw ? JSON.parse(raw) : {}; }
-  catch { throw new Error("Runway devolvió una respuesta inválida."); }
-  if (!response.ok) {
-    const message = data?.error?.message || data?.message || data?.error || `Error HTTP ${response.status}`;
+      const message = data?.error?.message || data?.message || data?.error || `Error HTTP ${response.status}`;
+    const details = data?.issues ? JSON.stringify(data.issues) : "";
+    const error = new Error(`Runway: ${message}${details ? " | Detalles: " + details : ""}`);
+    error.status = response.status;
     const error = new Error(`Runway: ${message}`);
     error.status = response.status;
     throw error;
