@@ -532,5 +532,39 @@ app.post("/api/media/image", async (req, res) => {
 });
 app.post("/api/media/video", async (req, res) => {
   const promptText = mediaPrompt(req.body?.prompt);
-  if (!promptText) return res.status(400).json({ success: false, error: "Escribí una descripción para el video." });
-  if (!checkMediaLimit(req)) return res.status(429).json({ success: false, error: "Se alcanzó el límite temporal de generaciones desde esta c
+
+  if (!promptText) {
+    return res.status(400).json({
+      success: false,
+      error: "Escribí una descripción para el video."
+    });
+  }
+
+  if (!checkMediaLimit(req)) {
+    return res.status(429).json({
+      success: false,
+      error: "Se alcanzó el límite temporal de generaciones desde esta cuenta."
+    });
+  }
+
+  try {
+    const result = await runwayRequest("/text_to_video", {
+      promptText
+    });
+
+    return res.json({
+      success: true,
+      taskId: result.id || result.taskId,
+      type: "video",
+      status: "processing",
+      provider: "Runway"
+    });
+  } catch (error) {
+    console.error("Error generando video:", error);
+
+    return res.status(500).json({
+      success: false,
+      error: error.message || "No se pudo generar el video."
+    });
+  }
+});
