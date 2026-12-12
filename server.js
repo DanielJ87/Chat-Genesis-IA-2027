@@ -529,19 +529,25 @@ app.post("/api/media/image", async (req, res) => {
         ratio: req.body?.ratio === "9:16" ? "800:1424" : req.body?.ratio === "16:9" ? "1424:800" : "1024:1024"
       })
     });
-    const taskId = task.id || task.taskId;
-    if (!taskId) throw new Error("Runway no devolvió el identificador de la tarea.");
-    res.json({ success: true, taskId, type: "image", status: task.status || "PENDING", provider: "Runway" });
-  } catch (error) {
-    console.error("GENESIS IA - Runway imagen:", error.message);
-      } catch (error) {
-    console.error("GENESIS IA - Runway imagen:", error.message);
-    res.status(error.status || 502).json({
-      success: false,
-      error: error.message || "No se pudo generar la imagen."
-    });
-  }
+    
+const taskId = task.id || task.taskId;
+if (!taskId) throw new Error("Runway no devolvió el identificador de la tarea.");
+
+res.json({
+  success: true,
+  taskId,
+  type: "image",
+  status: task.status || "PENDING",
+  provider: "Runway"
 });
+
+} catch (error) {
+  console.error("GENESIS IA - Runway imagen:", error.message);
+  res.status(error.status || 502).json({
+    success: false,
+    error: error.message || "No se pudo generar la imagen."
+  });
+}
 });
 
 // ==========================================
@@ -549,3 +555,5 @@ app.post("/api/media/image", async (req, res) => {
 // ==========================================
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`GENESIS IA ${VERSION} funcionando en el puerto ${PORT}`);
+});
+    
