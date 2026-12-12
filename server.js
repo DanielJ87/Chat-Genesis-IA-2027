@@ -524,10 +524,10 @@ app.post("/api/media/image", async (req, res) => {
     const task = await runwayRequest("/text_to_image", {
       method: "POST",
       body: JSON.stringify({
-        model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
+                model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
         promptText,
-        ratio: req.body?.ratio === "9:16" ? "800:1424" : req.body?.ratio === "16:9" ? "1424:800" : "1024:1024"
-      })
+        ratio: req.body?.ratio === "9:16" ? "768:1360" : req.body?.ratio === "16:9" ? "1360:768" : "1024:1024",
+        referenceImages: []
     });
     
 const taskId = task.id || task.taskId;
