@@ -514,16 +514,26 @@ app.post("/api/media/image", async (req, res) => {
   if (!promptText) return res.status(400).json({ success: false, error: "Escribí una descripción para la imagen." });
   if (!checkMediaLimit(req)) return res.status(429).json({ success: false, error: "Se alcanzó el límite temporal de generaciones desde esta conexión. Probá más tarde." });
   try {
+      try {
     const task = await runwayRequest("/text_to_image", {
       method: "POST",
       body: JSON.stringify({
         model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
-        promptText
+        promptText,
+        ratio: "1920:1080"
       })
     });
+
     const taskId = task.id || task.taskId;
-        const taskId = task.id || task.taskId;
-    res.json({ success: true, taskId, type: "image", status: task.status || "PENDING", provider: "Runway" });
+    if (!taskId) throw new Error("Runway no devolvió el identificador de la tarea.");
+
+    res.json({
+      success: true,
+      taskId,
+      type: "image",
+      status: task.status || "PENDING",
+      provider: "Runway"
+    });
   } catch (error) {
     console.error("GENESIS IA - Runway imagen:", error.message);
     res.status(error.status || 502).json({ success: false, error: error.message });
@@ -536,10 +546,15 @@ app.post("/api/media/video", async (req, res) => {
     return res.status(400).json({
       success: false,
       error: "Escribí una descripción para el video."
+        const result = await runwayRequest("/text_to_video", {
+      method: "POST",
+      body: JSON.stringify({
+        model: process.env.RUNWAY_VIDEO_MODEL || "seedance2_5",
+        promptText,
+        ratio: "1280:720",
+        duration: 5
+      })
     });
-  }
-
-  if (!checkMediaLimit(req)) {
     return res.status(429).json({
       success: false,
       error: "Se alcanzó el límite temporal de generaciones desde esta cuenta."
