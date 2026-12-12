@@ -1099,77 +1099,60 @@ const RUNWAY_BASE = "https://api.dev.runwayml.com/v1";
       ^
 10:59:43 AM
 10:59:43 AM
-const mediaRequests = new Map();
-const MEDIA_LIMIT_PER_HOUR = 8;
 
-function mediaClientIp(req) {
-  return String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
-}
-function checkMediaLimit(req) {
-  const key = mediaClientIp(req);
-  const now = Date.now();
-  const recent = (mediaRequests.get(key) || []).filter(t => now - t < 60 * 60 * 1000);
-  if (recent.length >= MEDIA_LIMIT_PER_HOUR) return false;
-  recent.push(now);
-  mediaRequests.set(key, recent);
-  return true;
-}
-async function runwayRequest(endpoint, options = {}) {
-  if (!process.env.RUNWAYML_API_SECRET) {
-    const error = new Error("Falta configurar RUNWAYML_API_SECRET en las variables privadas de Render.");
-    error.status = 503;
-    throw error;
-  }
-  const response = await fetchWithTimeout(`${RUNWAY_BASE}${endpoint}`, {
-    ...options,
-    headers: {
-      "Authorization": `Bearer ${process.env.RUNWAYML_API_SECRET}`,
-      "X-Runway-Version": RUNWAY_VERSION,
-      "Content-Type": "application/json",
-      ...(options.headers || {})
-    }
-  }, 30000);
-  const raw = await response.text();
-  let data = {};
-  try { data = raw ? JSON.parse(raw) : {}; }
-  catch { throw new Error("Runway devolvió una respuesta inválida."); }
-  if (!response.ok) {
-    const message = data?.error?.message || data?.message || data?.error || `Error HTTP ${response.status}`;
-    const error = new Error(`Runway: ${message}`);
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
-function mediaPrompt(value) {
-  if (typeof value !== "string") return "";
-  return value.trim().slice(0, 1000);
-}
 app.post("/api/media/image", async (req, res) => {
   try {
+    const promptText = mediaPrompt(
+      req.body?.promptText || req.body?.prompt
+    );
+
+    if (!promptText) {
+      return res.status(400).json({
+        success: false,
+        error: "Tenés que escribir una descripción para generar la imagen."
+      });
+    }
+
     if (!checkMediaLimit(req)) {
       return res.status(429).json({
         success: false,
         error: "Se alcanzó el límite de 8 generaciones por hora. Probá más tarde."
       });
     }
+
     const task = await runwayRequest("/text_to_image", {
       method: "POST",
       body: JSON.stringify({
         model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
         promptText,
-        ratio: req.body?.ratio === "9:16" ? "800:1424" : req.body?.ratio === "16:9" ? "1424:800" : "1024:1024"
+        ratio: req.body?.ratio === "9:16"
+          ? "800:1424"
+          : req.body?.ratio === "16:9"
+            ? "1424:800"
+            : "1024:1024"
       })
     });
+
     const taskId = task.id || task.taskId;
-    if (!taskId) throw new Error("Runway no devolvió el identificador de la tarea.");
-    res.json({ success: true, taskId, type: "image", status: task.status || "PENDING", provider: "Runway" });
+
+    if (!taskId) {
+      throw new Error("Runway no devolvió el identificador de la tarea.");
+    }
+
+    res.json({
+      success: true,
+      taskId,
+      type: "image",
+      status: task.status || "PENDING",
+      provider: "Runway"
+    });
+
   } catch (error) {
     console.error("GENESIS IA - Runway imagen:", error.message);
-        res.status(error.status || 502).json({ success: false, error: error.message });
+    res.status(error.status || 502).json({
+      success: false,
+      error: error.message
+    });
   }
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`GENESIS IA ${VERSION} funcionando en el puerto ${PORT}`);
-});
