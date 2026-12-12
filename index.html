@@ -301,3 +301,95 @@ function renderMemory(){
   card.append(p,small,edit,del);list.appendChild(card);
  });
 }
+async function saveMemory(){
+ if(!supabaseClient){$("memoryStatus").textContent="La conexión de memoria no está disponible.";return;}
+ if(!currentUser){$("memoryStatus").textContent="Primero iniciá sesión para guardar recuerdos.";return;}
+ const content=memoryInput.value.trim();
+ if(!content){$("memoryStatus").textContent="Escribí un recuerdo antes de guardarlo.";return;}
+ $("saveMemory").disabled=true;
+ con// ==========================================
+// HERRAMIENTAS DE DOCUMENTOS Y ENLACES
+// ==========================================
+function setDocumentStatus(message){ $("documentStatus").textContent = message; }
+async function readDocumentFile(){
+ const file=$("documentFile").files?.[0];
+ if(!file){setDocumentStatus("Primero seleccioná un archivo.");return;}
+ const button=$("readDocument");button.disabled=true;setDocumentStatus("Leyendo archivo...");
+ try{
+  const formData=new FormData();formData.append("file",file);
+  const response=await fetch(API_BASE+"/api/files/read",{method:"POST",body:formData});
+  const data=await readJSON(response);
+  $("documentContent").value=data.content||"";
+  setDocumentStatus("Archivo leído: "+data.name+(data.truncated?" · contenido limitado a 50.000 caracteres":"")+". Revisá el texto antes de editar.");
+ }catch(error){setDocumentStatus("No se pudo leer: "+error.message);}
+ finally{button.disabled=false;}
+}
+async function readDocumentLink(){
+ const url=$("documentUrl").value.trim();
+ if(!url){setDocumentStatus("Pegá un enlace público.");return;}
+ const button=$("readDocumentLink");button.disabled=true;setDocumentStatus("Consultando la página pública...");
+ try{
+  const response=await fetch(API_BASE+"/api/files/read-link",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({url})});
+  const data=await readJSON(response);$("documentContent").value=data.content||"";
+  setDocumentStatus("Página leída: "+(data.title||data.url)+". Revisá el contenido antes de editar.");
+ }catch(error){setDocumentStatus("No se pudo leer el enlace: "+error.message);}
+ finally{button.disabled=false;}
+}
+async function editDocument(){
+ const content=$("documentContent").value.trim(),instruction=$("documentInstruction").value.trim();
+ if(!content||!instruction){setDocumentStatus("Pegá o leé un documento y escribí qué querés modificar.");return;}
+ const button=$("editDocument");button.disabled=true;setDocumentStatus("La IA está trabajando sobre una copia del contenido...");
+ try{
+  const response=await fetch(API_BASE+"/api/files/edit",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({content,instruction,provider:provider.value})});
+  const data=await readJSON(response);$("documentContent").value=data.content||"";
+  setDocumentStatus("Documento modificado con "+(data.providerName||data.provider)+". El original seleccionado no se sobrescribe.");
+ }catch(error){setDocumentStatus("No se pudo modificar: "+error.message);}
+ finally{button.disabled=false;}
+}
+function downloadDocument(){
+ const content=$("documentContent").value;
+ if(!content.trim()){setDocumentStatus("No hay contenido para descargar.");return;}
+ const blob=new Blob([content],{type:"text/plain;charset=utf-8"});
+ const url=URL.createObjectURL(blob);const a=document.createElement("a");
+ a.href=url;a.download="GENESIS_IA_documento_editado.txt";document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);setDocumentStatus("Se preparó una copia TXT para descargar.");
+}
+$("readDocument").addEventListener("click",()=>void readDocumentFile());
+$("readDocumentLink").addEventListener("click",()=>void readDocumentLink());
+$("editDocument").addEventListener("click",()=>void editDocument());
+$("downloadDocument").addEventListener("click",downloadDocument);
+
+async function initialize(){
+ loadHistory();
+ setupSpeech();
+ // El chat y los proveedores deben seguir funcionando aunque Supabase no responda.
+ void loadProviders();
+ void checkServer();
+ void checkMediaConfiguration();
+ if(!window.supabase||typeof window.supabase.createClient!=="function"){
+  setAuthStatus("No se pudo cargar la conexión de Supabase. El chat y el historial local siguen disponibles.");
+  return;
+ }
+ try{
+  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  // El callback debe ser síncrono: nunca esperar consultas de red dentro de onAuthStateChange.
+  supabaseClient.auth.onAuthStateChange((_event,session)=>{
+   const next=session?session.user:null;
+   const previousId=currentUser?currentUser.id:null;
+   const nextId=next?next.id:null;
+   if(nextId!==previousId){
+    showAccount(next);
+    if(next){setTimeout(()=>{void loadMemories();},0);}
+    else{memoryItems=[];memoryInput.value="";renderMemory();}
+   }
+  });
+  await refreshSession();
+  if(currentUser)void loadMemories();
+ }catch(e){
+  setAuthStatus("No se pudo conectar con la cuenta: "+(e.message||"Error de conexión."));
+ }
+}
+initialize();
+</script>
+</body>
+</html>
