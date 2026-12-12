@@ -508,14 +508,6 @@ async function runwayRequest(endpoint, options = {}) {
     error.status = response.status;
     throw error;
   }
-      const message = data?.error?.message || data?.message || data?.error || `Error HTTP ${response.status}`;
-    const details = data?.issues ? JSON.stringify(data.issues) : "";
-    const error = new Error(`Runway: ${message}${details ? " | Detalles: " + details : ""}`);
-    error.status = response.status;
-    const error = new Error(`Runway: ${message}`);
-    error.status = response.status;
-    throw error;
-  }
   return data;
 }
 function mediaPrompt(value) {
