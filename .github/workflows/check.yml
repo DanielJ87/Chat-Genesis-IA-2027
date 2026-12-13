@@ -1,0 +1,37 @@
+name: GENESIS IA - Verificación de código
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ["fix/documentos-enlaces-runway-15-2-1"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar dependencias
+        run: npm install
+      - name: Revisar sintaxis y funciones principales
+        run: npm run check
+
+      - name: Preparar ZIP descargable
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GENESIS-IA-15.2.1-archivos
+          path: |
+            server.js
+            index.html
+            package.json
+          if-no-files-found: error
+          retention-days: 7
