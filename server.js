@@ -587,18 +587,6 @@ app.get("/api/media/tasks/:id", async (req, res) => {
     });
   }
 });
-    
-    
-  } catch (error) {
-    console.error("GENESIS IA - Estado Runway:", error.message);
-
-    return res.status(error.status || 502).json({
-      success: false,
-      error: error.message || "No se pudo consultar la tarea."
-    });
-  }
-});
-
  // ==========================================
 // INICIAR SERVIDOR (SIEMPRE AL FINAL)
 // ==========================================
