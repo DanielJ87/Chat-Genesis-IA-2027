@@ -32,13 +32,18 @@ jobs:
       - name: Instalar dependencias
         run: npm install
 
-      - name: Preparar interfaz GENESIS IA
+      - name: Preparar interfaz
         run: |
+          rm -f www
           mkdir -p www
           cp index.html www/index.html
           test -s www/index.html
 
-      - name: Crear proyecto Android
+      - name: Validar Capacitor
+        run: |
+          node -e "const c=require('./capacitor.config.json'); if(c.appId!=='com.genesisia.app'||c.webDir!=='www') process.exit(1)"
+
+      - name: Crear Android
         run: npx cap add android
 
       - name: Sincronizar Android
@@ -53,8 +58,8 @@ jobs:
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
-          name: GENESIS-IA-2027-APK
+          name: GENESIS-IA-15.2.0-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          
-          
+          if-no-files-found: error
+          retention-days: 7
           
