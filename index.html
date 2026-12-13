@@ -281,7 +281,11 @@ function withTimeout(promise, milliseconds, message) {
 }
 
 async function refreshSession(){
-
+ const {data,error}=await withTimeout(supabaseClient.auth.getSession(),12000,"Supabase tardó demasiado en recuperar tu sesión.");
+ if(error) throw error;
+ showAccount(data.session?data.session.user:null);
+}
+ 
 async function signUp(){
  if(!supabaseClient){setAuthStatus("La conexión de cuentas todavía no está disponible.");return;}
  const email=$("email").value.trim(), password=$("password").value;
