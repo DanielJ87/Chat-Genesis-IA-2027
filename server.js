@@ -331,15 +331,6 @@ async function runProvider(name, messages, searchContext = "") {
 
   return callCompatible(name, messages, searchContext);
 }
-
-
-async function runProvider(name, messages, searchContext = "") {
-  if (!KEYS[name]) throw new Error(`${providerLabel(name)} no tiene clave configurada.`);
-  if (name === "gemini") return callGemini(messages, searchContext);
-  if (name === "anthropic") return callClaude(messages, searchContext);
-  return callCompatible(name, messages, searchContext);
-}
-
 // ==========================================
 // RUTAS DE GENESIS IA
 // ==========================================
