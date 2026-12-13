@@ -107,9 +107,8 @@ button{background:#7657e8;border-radius:13px;padding:13px 15px;transition:filter
  animation:splashSpin .8s linear infinite;
 }
 @keyframes splashSpin{
- 
-#splashScreen.hidden{
- display:none!important;
+ from{transform:rotate(0deg)}
+ to{transform:rotate(360deg)}
 }
 </style>
 </head>
@@ -756,6 +755,21 @@ async function initialize(){
  }
 }
 initialize();
+
+// Cerrar automáticamente la pantalla de bienvenida
+(function closeSplashScreen(){
+ const splash=document.getElementById("splashScreen");
+ if(!splash)return;
+
+ const close=()=>{
+  splash.classList.add("is-leaving");
+  setTimeout(()=>splash.classList.add("hidden"),650);
+ };
+
+ window.setTimeout(close,2400);
+ window.setTimeout(()=>splash.classList.add("hidden"),7000);
+})();
+</script>
 </script>
 </body>
 </html>
