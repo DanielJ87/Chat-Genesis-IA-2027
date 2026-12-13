@@ -39,3 +39,5 @@ for (const [index, source] of inlineScripts.entries()) {
 }
 
 console.log("GENESIS IA 15.2.1: verificaciones estáticas correctas.");
+
+// ZIP artifact includes index.html, server.js and package.json.
