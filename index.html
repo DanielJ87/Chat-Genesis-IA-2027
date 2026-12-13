@@ -207,7 +207,9 @@ button{background:#7657e8;border-radius:13px;padding:13px 15px;transition:filter
 
 <script>
 "use strict";
-
+function $(id){ return document.getElementById(id); }
+const box = $("messages");
+const statusBox = $("status");
 const SUPABASE_URL = "https://rhqwdhcqaojwxvandbgw.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_tRfmtv_KmZc5m4bVihpvCQ_KWDr5h6-";
  
