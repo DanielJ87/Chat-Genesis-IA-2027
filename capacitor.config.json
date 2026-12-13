@@ -1,6 +1,0 @@
-{
-  "appId": "com.genesisia.app",
-  "appName": "GENESIS IA",
-  "webDir": "www",
-  "android": { "allowMixedContent": false }
-}
