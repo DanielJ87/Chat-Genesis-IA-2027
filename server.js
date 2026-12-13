@@ -286,7 +286,35 @@ async function callCompatible(name, messages, searchContext = "") {
   throw new Error(`${providerLabel(name)} no devolvió texto.`);
 }
 
+
 async function callClaude(messages, searchContext = "") {
+  const response = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": KEYS.anthropic,
+      "anthropic-version": "2023-06-01"
+    },
+    body: JSON.stringify({
+      model: MODELS.anthropic,
+      system: systemPrompt(searchContext),
+      messages,
+      max_tokens: 2048,
+      temperature: 0.7
+    })
+  });
+
+  const data = await readJson(response, "anthropic");
+  const reply = (data.content || [])
+    .filter(part => part.type === "text")
+    .map(part => part.text || "")
+    .join("")
+    .trim();
+
+  if (!reply) throw new Error("Claude no devolvió texto.");
+  return reply;
+}
+
   const response = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
