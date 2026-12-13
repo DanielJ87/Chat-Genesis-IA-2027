@@ -31,7 +31,7 @@ for (const id of [
   "provider", "messages", "form", "micButton", "saveMemory"
 ]) assert.ok(html.includes(`id="${id}"`), `Falta el elemento de interfaz ${id}`);
 
-const inlineScripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
   .map(match => match[1]).filter(source => source.trim());
 assert.ok(inlineScripts.length > 0, "No se encontró el JavaScript de la interfaz");
 for (const [index, source] of inlineScripts.entries()) {
