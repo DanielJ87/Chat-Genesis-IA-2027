@@ -1,11 +1,6 @@
-
 {
   "appId": "com.genesisia.app",
   "appName": "GENESIS IA",
   "webDir": "www",
-  "server": {
-    "url": "https://chat-g-nesis-ia-5.onrender.com",
-    "cleartext": false
-  }
+  "android": { "allowMixedContent": false }
 }
-
