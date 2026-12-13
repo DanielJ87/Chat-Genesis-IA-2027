@@ -220,15 +220,6 @@ button{background:#7657e8;border-radius:13px;padding:13px 15px;transition:filter
 
 <script>
 "use strict";
-
-// GENESIS IA 15.1.0 - CONFIGURACIÓN DEL PROYECTO SUPABASE.
-// La clave anon/publishable es pública; la seguridad real la aplican las políticas RLS.
-const SUPABASE_URL = "https://rhqwdhcqaojwxvandbgw.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJocXdkaGNxYW9qd3h2YW5kYmd3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3Mjg5ODQsImV4cCI6MjExMjMwNDk4NH0.--k-4beScjfTc1HLH7ElxsLm0dU9i4iDBYCwUsTPH8g";
-const API_BASE = "https://chat-g-nesis-ia-5.onrender.com";
-const HISTORY_PREFIX = "genesis_history_v151_"; // Se conserva la clave para no perder el historial previo.
-const LEGACY_HISTORY_PREFIX = "genesis_history_v43_";
-
 const $ = id => document.getElementById(id);
 const box = $("messages"), statusBox = $("status"), input = $("input");
 const btn = $("send"), health = $("health"), provider = $("provider");
