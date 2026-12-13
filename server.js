@@ -315,32 +315,23 @@ async function callClaude(messages, searchContext = "") {
   return reply;
 }
 
-  const response = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": KEYS.anthropic,
-      "anthropic-version": "2023-06-01"
-    },
-    body: JSON.stringify({
-      model: MODELS.anthropic,
-      system: systemPrompt(searchContext),
-      messages,
-      max_tokens: 2048,
-      temperature: 0.7
-    })
-  });
+  
+async function runProvider(name, messages, searchContext = "") {
+  if (!KEYS[name]) {
+    throw new Error(`${providerLabel(name)} no tiene clave configurada.`);
+  }
 
-  const data = await readJson(response, "anthropic");
-  const reply = (data.content || [])
-    .filter(part => part.type === "text")
-    .map(part => part.text || "")
-    .join("")
-    .trim();
+  if (name === "gemini") {
+    return callGemini(messages, searchContext);
+  }
 
-  if (!reply) throw new Error("Claude no devolvió texto.");
-  return reply;
+  if (name === "anthropic") {
+    return callClaude(messages, searchContext);
+  }
+
+  return callCompatible(name, messages, searchContext);
 }
+
 
 async function runProvider(name, messages, searchContext = "") {
   if (!KEYS[name]) throw new Error(`${providerLabel(name)} no tiene clave configurada.`);
@@ -608,10 +599,10 @@ app.get("/api/media/tasks/:id", async (req, res) => {
   }
 });
 
-// ==========================================
+ // ==========================================
 // INICIAR SERVIDOR (SIEMPRE AL FINAL)
 // ==========================================
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`GENESIS IA ${VERSION} funcionando en el puerto ${PORT}`);
 });
-    
+
