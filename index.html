@@ -61,7 +61,55 @@ button{background:#7657e8;border-radius:13px;padding:13px 15px;transition:filter
 .media-result{margin-top:10px;padding:10px;border:1px solid #343844;border-radius:12px;background:#11141b;overflow-wrap:anywhere;font-size:13px;color:#c9c7d8}
 .media-result img,.media-result video{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;border-radius:10px;margin-top:8px;background:#08090d}
 .media-result a{color:#b9a8ff;word-break:break-all}
+
 /* PANTALLA DE ENTRADA GENESIS IA */
+#splashScreen{
+ position:fixed;
+ inset:0;
+ z-index:99999;
+ background:#080817 url("https://raw.githubusercontent.com/DanielJ87/Chat-Genesis-IA-2027/main/splash.png") center center / contain no-repeat;
+ display:flex;
+ align-items:flex-end;
+ justify-content:center;
+ padding-bottom:50px;
+ transition:opacity .55s ease;
+}
+#splashScreen.is-leaving{
+ opacity:0;
+ pointer-events:none;
+}
+#splashScreen.hidden{
+ display:none!important;
+}
+.splash-content{
+ text-align:center;
+ padding:18px 24px;
+ color:white;
+ text-shadow:0 2px 14px #000;
+}
+.splash-content h1{
+ font-size:clamp(25px,6vw,38px);
+ letter-spacing:4px;
+ margin:0 0 8px;
+}
+.splash-content p{
+ font-size:14px;
+ color:#e3ddff;
+ margin:0 0 18px;
+}
+.splash-loader{
+ width:30px;
+ height:30px;
+ margin:0 auto;
+ border:3px solid #ffffff55;
+ border-top-color:white;
+ border-radius:50%;
+ animation:splashSpin .8s linear infinite;
+}
+@keyframes splashSpin{
+ to{transform:rotate(360deg)}
+}
+ 
 #splashScreen{
  position:fixed;
  inset:0;
