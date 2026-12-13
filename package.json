@@ -1,15 +1,14 @@
 {
   "name": "genesis-ia",
-  "version": "15.2.0",
+  "version": "15.2.0-voice-experimental",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node tests/check-release.mjs"
+    "check": "node --check server.js && node tests/check-release.mjs",
+    "build:voice-shell": "esbuild voice-native.js --bundle --platform=browser --format=iife --target=es2020 --outfile=www/voice-native.js"
   },
-  "engines": {
-    "node": ">=20.0.0"
-  },
+  "engines": { "node": ">=20.0.0" },
   "dependencies": {
     "express": "^4.21.2",
     "mammoth": "^1.9.0",
@@ -17,6 +16,9 @@
     "pdf-parse": "^1.1.1",
     "@capacitor/android": "6.2.1",
     "@capacitor/core": "6.2.1",
-    "@capacitor/cli": "6.2.1"
-  }
+    "@capacitor/cli": "6.2.1",
+    "@capacitor-community/speech-recognition": "6.0.1",
+    "@capacitor-community/text-to-speech": "4.0.2"
+  },
+  "devDependencies": { "esbuild": "0.24.2" }
 }
