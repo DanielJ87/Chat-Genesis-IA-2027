@@ -342,16 +342,80 @@ function speakText(text){
  utterance.onerror=()=>{speaking=false;};
  window.speechSynthesis.speak(utterance);
 }
+
 function setupSpeech(){
- const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  const mic=$("micButton");
- if(!SpeechRecognition){mic.disabled=true;mic.textContent="🎙️ VOZ NO DISPONIBLE";return;}
- recognition=new SpeechRecognition();recognition.lang="es-AR";recognition.interimResults=false;recognition.maxAlternatives=1;
- recognition.onresult=(event)=>{const spoken=event.results?.[0]?.[0]?.transcript||"";if(spoken){input.value=(input.value?input.value+" ":"")+spoken;input.focus();}};
- recognition.onerror=(event)=>{statusBox.textContent="No se pudo reconocer la voz: "+(event.error||"intentá nuevamente");mic.disabled=false;};
- recognition.onend=()=>{mic.disabled=false;mic.textContent="🎙️ HABLAR";};
- mic.addEventListener("click",()=>{try{mic.disabled=true;mic.textContent="ESCUCHANDO...";recognition.start();}catch(e){mic.disabled=false;statusBox.textContent="El micrófono ya está activo o no tiene permiso.";}});
+
+ // Reconocimiento nativo de Android
+ const nativeVoice=window.Capacitor&&window.GenesisNativeVoice;
+
+ if(nativeVoice){
+  mic.addEventListener("click",async()=>{
+   try{
+    mic.disabled=true;
+    mic.textContent="ESCUCHANDO...";
+
+    const spoken=await nativeVoice.listen();
+
+    if(spoken){
+     input.value=(input.value?input.value+" ":"")+spoken;
+     input.focus();
+     statusBox.textContent="Voz reconocida correctamente.";
+    }
+   }catch(e){
+    statusBox.textContent="No se pudo reconocer la voz: "+(e.message||"Intentá nuevamente.");
+   }finally{
+    mic.disabled=false;
+    mic.textContent="🎙️ HABLAR";
+   }
+  });
+  return;
+ }
+
+ // Reconocimiento de voz para navegador
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+
+ if(!SpeechRecognition){
+  mic.disabled=true;
+  mic.textContent="🎙️ VOZ NO DISPONIBLE";
+  return;
+ }
+
+ recognition=new SpeechRecognition();
+ recognition.lang="es-AR";
+ recognition.interimResults=false;
+ recognition.maxAlternatives=1;
+
+ recognition.onresult=(event)=>{
+  const spoken=event.results?.[0]?.[0]?.transcript||"";
+  if(spoken){
+   input.value=(input.value?input.value+" ":"")+spoken;
+   input.focus();
+  }
+ };
+
+ recognition.onerror=(event)=>{
+  statusBox.textContent="No se pudo reconocer la voz: "+(event.error||"Intentá nuevamente.");
+  mic.disabled=false;
+ };
+
+ recognition.onend=()=>{
+  mic.disabled=false;
+  mic.textContent="🎙️ HABLAR";
+ };
+
+ mic.addEventListener("click",()=>{
+  try{
+   mic.disabled=true;
+   mic.textContent="ESCUCHANDO...";
+   recognition.start();
+  }catch(e){
+   mic.disabled=false;
+   statusBox.textContent="El micrófono ya está activo o no tiene permiso.";
+  }
+ });
 }
+
 async function loadProviders(){
  const select=$("provider");
  try{
@@ -359,41 +423,86 @@ async function loadProviders(){
   const data=await readJSON(response);
   const available=(data.providers||[]).filter(p=>p.available);
   select.innerHTML="";
-  const auto=document.createElement("option");auto.value="auto";auto.textContent="AUTOMÁTICO · MEJOR DISPONIBLE";select.appendChild(auto);
-  available.filter(p=>p.id!=="auto").forEach(p=>{const option=document.createElement("option");option.value=p.id;option.textContent=String(p.name||p.id).toUpperCase();select.appendChild(option);});
-  if(!available.some(p=>p.id!=="auto"))select.innerHTML='<option value="auto">AUTOMÁTICO · SERVIDOR SIN IA CONFIGURADA</option>';
+  const auto=document.createElement("option");
+  auto.value="auto";
+  auto.textContent="AUTOMÁTICO · MEJOR DISPONIBLE";
+  select.appendChild(auto);
+
+  available.filter(p=>p.id!=="auto").forEach(p=>{
+   const option=document.createElement("option");
+   option.value=p.id;
+   option.textContent=String(p.name||p.id).toUpperCase();
+   select.appendChild(option);
+  });
+
+  if(!available.some(p=>p.id!=="auto")){
+   select.innerHTML='<option value="auto">AUTOMÁTICO · SERVIDOR SIN IA CONFIGURADA</option>';
+  }
  }catch(e){
   select.innerHTML='<option value="auto">AUTOMÁTICO · PROVEEDORES DISPONIBLES</option><option value="groq">GROQ (SI ESTÁ CONFIGURADO)</option><option value="gemini">GEMINI (SI ESTÁ CONFIGURADO)</option>';
  }
 }
+
 async function saveConversationAsMemory(){
- if(!supabaseClient){$("memoryStatus").textContent="La conexión de memoria no está disponible.";return;}
- if(!currentUser){$("memoryStatus").textContent="Iniciá sesión para guardar esta conversación en tu memoria.";return;}
+ if(!supabaseClient){
+  $("memoryStatus").textContent="La conexión de memoria no está disponible.";
+  return;
+ }
+ if(!currentUser){
+  $("memoryStatus").textContent="Iniciá sesión para guardar esta conversación en tu memoria.";
+  return;
+ }
  const recent=messages.slice(-12);
- if(!recent.length){$("memoryStatus").textContent="Todavía no hay conversación para resumir.";return;}
- const summary="Registro de conversación guardado manualmente en GENESIS IA:\n"+recent.map(m=>(m.role==="user"?"Usuario":"GENESIS IA")+": "+m.content).join("\n").slice(0,7000);
+ if(!recent.length){
+  $("memoryStatus").textContent="Todavía no hay conversación para resumir.";
+  return;
+ }
+ const summary="Registro de conversación guardado manualmente en GENESIS IA:\n"+
+  recent.map(m=>(m.role==="user"?"Usuario":"GENESIS IA")+": "+m.content).join("\n").slice(0,7000);
+
  $("saveConversationMemory").disabled=true;
- const {error}=await supabaseClient.from("genesis_memories").insert({user_id:currentUser.id,content:summary});
+ const {error}=await supabaseClient.from("genesis_memories").insert({
+  user_id:currentUser.id,
+  content:summary
+ });
  $("saveConversationMemory").disabled=false;
- if(error){$("memoryStatus").textContent="No se pudo guardar la conversación: "+error.message;return;}
- await loadMemories();statusBox.textContent="Conversación guardada en tu memoria personal.";
+
+ if(error){
+  $("memoryStatus").textContent="No se pudo guardar la conversación: "+error.message;
+  return;
+ }
+ await loadMemories();
+ statusBox.textContent="Conversación guardada en tu memoria personal.";
 }
 
 async function readJSON(response){
- const raw=await response.text();let data={};
+ const raw=await response.text();
+ let data={};
+
  if(raw.trim()){
-  try{data=JSON.parse(raw);}catch(e){throw new Error("El servidor devolvió una respuesta inválida (HTTP "+response.status+").");}
+  try{
+   data=JSON.parse(raw);
+  }catch(e){
+   throw new Error("El servidor devolvió una respuesta inválida (HTTP "+response.status+").");
+  }
  }
- if(!response.ok||data.success===false)throw new Error(data.error||data.message||"Error HTTP "+response.status);
+
+ if(!response.ok||data.success===false){
+  throw new Error(data.error||data.message||"Error HTTP "+response.status);
+ }
  return data;
 }
+
 async function checkServer(){
  try{
   const response=await fetch(API_BASE+"/health",{headers:{Accept:"application/json"}});
   const data=await readJSON(response);
-  health.textContent=data.status==="ok"?"● SERVIDOR ACTIVO · CLAVES CONFIGURADAS: "+((data.providers||[]).join(" + ")||"ninguna"):"● SERVIDOR ACTIVO";
- }catch(e){health.textContent="● NO SE PUDO CONECTAR CON EL SERVIDOR";}
-}
+  statusBox.textContent="Servidor conectado · "+(data.service||"GENESIS IA")+" · versión "+(data.version||"disponible");
+ }catch(e){
+  statusBox.textContent="No se pudo conectar con el servidor: "+e.message;
+ }
+     }
+  
 
 $("signUp").addEventListener("click",signUp);
 $("saveConversationMemory").addEventListener("click",saveConversationAsMemory);
