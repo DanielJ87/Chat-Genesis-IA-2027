@@ -269,11 +269,18 @@ function showAccount(user){
  renderMemory();
 }
 
-async function refreshSession(){
- const {data,error}=await withTimeout(supabaseClient.auth.getSession(),12000,"Supabase tardó demasiado en recuperar tu sesión.");
- if(error) throw error;
- showAccount(data.session?data.session.user:null);
+function withTimeout(promise, milliseconds, message) {
+ let timer;
+ const timeout = new Promise((_, reject) => {
+  timer = setTimeout(() => reject(new Error(message)), milliseconds);
+ });
+ return Promise.race([
+  Promise.resolve(promise),
+  timeout
+ ]).finally(() => clearTimeout(timer));
 }
+
+async function refreshSession(){
 
 async function signUp(){
  if(!supabaseClient){setAuthStatus("La conexión de cuentas todavía no está disponible.");return;}
