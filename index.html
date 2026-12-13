@@ -213,7 +213,10 @@ const btn = $("send"), health = $("health"), provider = $("provider");
 const memoryInput = $("memoryInput");
 let messages = [];
 let currentUser = null;
+ let messages = [];
+let supabaseClient = null;
 let memoryItems = [];
+
 
 const SUPABASE_URL = "https://rhqwdhcqaojwxvandbgw.supabase.co";
 const SUPABASE_ANON_KEY = "TU_CLAVE_PUBLICA";
