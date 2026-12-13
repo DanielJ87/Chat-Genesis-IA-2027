@@ -219,7 +219,8 @@ let messages = [];
 let currentUser = null;
  let supabaseClient = null;
 let memoryItems = [];
-
+const HISTORY_PREFIX = "genesis_history_";
+const LEGACY_HISTORY_PREFIX = "genesis_history";
  const API_BASE = "https://chat-g-nesis-ia-5.onrender.com";
  
 let recognition = null;
