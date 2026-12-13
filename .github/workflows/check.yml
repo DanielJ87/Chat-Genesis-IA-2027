@@ -23,3 +23,15 @@ jobs:
         run: npm install
       - name: Revisar sintaxis y funciones principales
         run: npm run check
+
+      - name: Preparar ZIP descargable
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GENESIS-IA-15.2.1-archivos
+          path: |
+            server.js
+            index.html
+            package.json
+          if-no-files-found: error
+          retention-days: 7
