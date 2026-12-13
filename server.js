@@ -8,7 +8,7 @@ import mammoth from "mammoth";
 
 const app = express();
 const PORT = process.env.PORT || 10000;
-const VERSION = "15.2.0";
+const VERSION = "15.2.1";
 const APP_DIR = process.cwd();
 
 app.disable("x-powered-by");
@@ -595,7 +595,10 @@ app.get("/api/capabilities", (_req, res) => {
 });
 
 
-app.post("/api/files/read", upload.single("file"), async (req, res) => {
+app.post("/api/files/read", (req, res, next) => upload.single("file")(req, res, error => {
+  if (error) return res.status(413).json({ success: false, error: error.message || "El archivo supera el límite permitido." });
+  next();
+}), async (req, res) => {
   try {
     const result = await extractUploadedFile(req.file);
     return res.json({ success: true, name: req.file.originalname, content: result.content, truncated: result.truncated });
