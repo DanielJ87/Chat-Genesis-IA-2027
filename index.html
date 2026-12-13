@@ -207,8 +207,10 @@ button{background:#7657e8;border-radius:13px;padding:13px 15px;transition:filter
 
 <script>
 "use strict";
-const $ = id => document.getElementById(id);
-const box = $("messages"), statusBox = $("status"), input = $("input");
+
+const SUPABASE_URL = "https://rhqwdhcqaojwxvandbgw.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_tRfmtv_KmZc5m4bVihpvCQ_KWDr5h6-";
+ 
 const btn = $("send"), health = $("health"), provider = $("provider");
 const memoryInput = $("memoryInput");
 let messages = [];
