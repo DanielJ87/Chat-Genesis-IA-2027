@@ -570,24 +570,14 @@ app.get("/api/media/tasks/:id", async (req, res) => {
 });
     
     
-const taskId = task.id || task.taskId;
-if (!taskId) throw new Error("Runway no devolvió el identificador de la tarea.");
+  } catch (error) {
+    console.error("GENESIS IA - Estado Runway:", error.message);
 
-res.json({
-  success: true,
-  taskId,
-  type: "image",
-  status: task.status || "PENDING",
-  provider: "Runway"
-});
-
-} catch (error) {
-  console.error("GENESIS IA - Runway imagen:", error.message);
-  res.status(error.status || 502).json({
-    success: false,
-    error: error.message || "No se pudo generar la imagen."
-  });
-}
+    return res.status(error.status || 502).json({
+      success: false,
+      error: error.message || "No se pudo consultar la tarea."
+    });
+  }
 });
 
 // ==========================================
