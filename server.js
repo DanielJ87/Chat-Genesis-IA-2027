@@ -295,14 +295,21 @@ async function callClaude(messages, searchContext = "") {
       "anthropic-version": "2023-06-01"
     },
     body: JSON.stringify({
-  model: process.env.RUNWAY_IMAGE_MODEL || "seedream5_flash",
-  promptText,
-  ratio: "1024:1024"
-})
+      model: MODELS.anthropic,
+      system: systemPrompt(searchContext),
+      messages,
+      max_tokens: 2048,
+      temperature: 0.7
+    })
   });
+
   const data = await readJson(response, "anthropic");
-  const reply = (data.content || []).filter(part => part.type === "text")
-    .map(part => part.text || "").join("").trim();
+  const reply = (data.content || [])
+    .filter(part => part.type === "text")
+    .map(part => part.text || "")
+    .join("")
+    .trim();
+
   if (!reply) throw new Error("Claude no devolvió texto.");
   return reply;
 }
