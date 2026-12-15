@@ -51,7 +51,7 @@ textarea{min-height:95px;resize:vertical}.row{display:flex;gap:8px;flex-wrap:wra
 </main><footer>CHAT GENESIS IA · Versión 3.1.0</footer>
 <script>
 const $=id=>document.getElementById(id);
-const API_BASE=window.GENESIS_API_BASE_URL||(window.Capacitor? "https://chat-g-nesis-ia-5.onrender.com":"");
+const API_BASE=window.GENESIS_API_BASE_URL||((window.Capacitor||(location.hostname==="localhost"&&!location.port))? "https://chat-g-nesis-ia-5.onrender.com":"");
 let history=[];
 try{const stored=JSON.parse(localStorage.getItem("genesis_history")||"[]");if(Array.isArray(stored))history=stored}catch{localStorage.removeItem("genesis_history")}
 let lastReply=history.slice().reverse().find(m=>m&&m.role==="assistant")?.content||"",recognition=null;
@@ -67,7 +67,7 @@ $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("chatInput").va
 try{const d=await post("/api/chat",{messages:history});lastReply=d.reply;history.push({role:"assistant",content:d.reply});persist();addMsg(d.reply,"assistant");status("chatStatus","Respuesta recibida.");if(localStorage.getItem("genesis_auto_voice")==="yes")speak(d.reply)}
 catch(err){status("chatStatus",err.message,true)}finally{$("send").disabled=false}};
 $("newChat").onclick=()=>{history=[];lastReply="";persist();$("messages").innerHTML="";addMsg("Nuevo chat iniciado. ¿En qué puedo ayudarte?","assistant");status("chatStatus","Chat nuevo.")};
-$("clearMemory").onclick=()=>{if(confirm("¿Borrar el historial guardado en este navegador?")){localStorage.removeItem("genesis_history");history=[];status("chatStatus","Memoria local borrada.")}};
+$("clearMemory").onclick=()=>{if(confirm("¿Borrar el historial guardado en este navegador?")){localStorage.removeItem("genesis_history");history=[];lastReply="";$("messages").innerHTML="";addMsg("Memoria local borrada. Empezá una nueva conversación.","assistant");status("chatStatus","Memoria local borrada.")}};
 $("makeImage").onclick=async()=>{const prompt=$("imagePrompt").value.trim();if(!prompt)return;status("imageStatus","Generando imagen…");$("imageOutput").innerHTML="";
 try{const d=await post("/api/generate-image",{prompt});const img=document.createElement("img");img.src=`data:${d.mimeType};base64,${d.image}`;$("imageOutput").append(img);status("imageStatus","Imagen generada.")}catch(e){status("imageStatus",e.message,true)}};
 $("analyzeFile").onclick=async()=>{const file=$("fileInput").files[0];if(!file)return status("fileStatus","Elegí un archivo.",true);const fd=new FormData();fd.append("file",file);fd.append("question",$("fileQuestion").value);status("fileStatus","Analizando archivo…");$("fileOutput").hidden=true;
