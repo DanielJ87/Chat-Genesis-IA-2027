@@ -92,12 +92,12 @@ app.post("/api/chat", async (req, res) => {
   } catch (error) {
     console.error("Error en /api/chat:", error);
     return res.status(502).json({
-      error: error?.message || "si se pudo conectar con Gemini. Revisá la clave y los registros de Render."
+      error: error?.message || "No se pudo conectar con Gemini. Revisá la clave y los registros de Render."
     });
   }
 });
 
-// Imágenes y stickers requieren acceso habilitado al modelo y a Interactions API.
+// Imágenes y stickers usan el modelo Gemini de generación de imágenes.
 async function generateImage(prompt, sticker = false) {
   const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
   const modelPrompt = sticker
