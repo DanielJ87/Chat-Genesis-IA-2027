@@ -1,0 +1,8 @@
+{
+  "appId": "com.genesisia.chat",
+  "appName": "CHAT GENESIS IA",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "https"
+  }
+}
