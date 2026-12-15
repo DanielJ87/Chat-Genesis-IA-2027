@@ -10,7 +10,6 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "15mb" }));
-app.use(express.static(process.cwd(), { index: false, dotfiles: "ignore" }));
 
 app.get("/", (_req, res) => {
   res.sendFile(path.join(process.cwd(), "index.html"));
@@ -100,37 +99,27 @@ app.post("/api/chat", async (req, res) => {
 
 // Imágenes y stickers requieren acceso habilitado al modelo y a Interactions API.
 async function generateImage(prompt, sticker = false) {
+  const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
   const modelPrompt = sticker
-    ? "Creá un sticker original, sujeto centrado, contorno blanco grueso, sin texto salvo que se solicite. " + prompt
-    : "Creá una imagen original de alta calidad basada en esta descripción: " + prompt;
+    ? "Create an original sticker: centered subject, thick clean white outline, simple readable background, no text unless requested. " + prompt
+    : "Create a high-quality original image based on this description: " + prompt;
 
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": GEMINI_API_KEY
-    },
-    body: JSON.stringify({
-      model: IMAGE_MODEL,
-      input: modelPrompt
-    })
+  const response = await ai.models.generateContent({
+    model: IMAGE_MODEL,
+    contents: modelPrompt,
+    config: { responseModalities: ["TEXT", "IMAGE"] }
   });
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data?.error?.message || `Google API respondió HTTP ${response.status}.`);
+  const parts = response.candidates?.[0]?.content?.parts || [];
+  const imagePart = parts.find((part) => part.inlineData?.data);
+  if (!imagePart) {
+    const explanation = parts.find((part) => part.text)?.text;
+    throw new Error(explanation || "El modelo no devolvió una imagen. Verificá el acceso al modelo y la cuota de tu cuenta.");
   }
-
-  let image = data.output_image;
-  if (!image?.data) {
-    for (const step of [...(data.steps || [])].reverse()) {
-      if (step.type !== "model_output") continue;
-      image = (step.content || []).find((item) => item.type === "image" && item.data);
-      if (image?.data) break;
-    }
-  }
-  if (!image?.data) throw new Error("El modelo no devolvió una imagen. Verificá el acceso al modelo y la cuota.");
-  return { image: image.data, mimeType: image.mime_type || "image/png" };
+  return {
+    image: imagePart.inlineData.data,
+    mimeType: imagePart.inlineData.mimeType || "image/png"
+  };
 }
 
 async function imageRoute(req, res, sticker) {
