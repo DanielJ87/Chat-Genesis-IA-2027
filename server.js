@@ -14,7 +14,7 @@ const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-2.0-flash-preview-
 app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "15mb" }));
-app.use(express.static(path.join(__dirname, "public")));
+
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -152,6 +152,7 @@ app.get("/api/capabilities", (_req, res) => res.json({
   accountsAndBilling: "not_configured"
 }));
 
-app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
+app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
 
 app.listen(PORT, "0.0.0.0", () => console.log(`CHAT GENESIS IA escuchando en ${PORT}`));
