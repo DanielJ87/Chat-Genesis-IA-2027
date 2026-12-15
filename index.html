@@ -48,13 +48,13 @@ textarea{min-height:95px;resize:vertical}.row{display:flex;gap:8px;flex-wrap:wra
 <section id="account" class="panel"><h2>Cuenta y planes</h2><p><b>Prueba gratuita:</b> 7 días es una configuración prevista, pero todavía no se activa hasta conectar autenticación y una base de datos.</p>
 <p><b>Planes:</b> Básico y Plus. Los cobros no están habilitados en esta versión.</p><p class="small">No ingreses datos de tarjeta aquí. Para activar pagos se necesita integrar un proveedor seguro (por ejemplo Stripe o Mercado Pago), configurar webhooks y guardar suscripciones en una base de datos.</p>
 <div id="capabilities" class="status"></div></section>
-</main><footer>CHAT GENESIS IA · Versión 3.0.0</footer>
+</main><footer>CHAT GENESIS IA · Versión 3.1.0</footer>
 <script>
 const $=id=>document.getElementById(id);
 let history=[];
 try{const stored=JSON.parse(localStorage.getItem("genesis_history")||"[]");if(Array.isArray(stored))history=stored}catch{localStorage.removeItem("genesis_history")}
 let lastReply=history.slice().reverse().find(m=>m&&m.role==="assistant")?.content||"",recognition=null;
-const saved=JSON.parse(localStorage.getItem("genesis_saved_chats")||"[]");
+
 function status(id,msg,error=false){$(id).textContent=msg;$(id).classList.toggle("error",error)}
 function showTab(id){document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===id));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===id))}
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
