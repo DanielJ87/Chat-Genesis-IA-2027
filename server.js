@@ -1,168 +1,157 @@
 import express from "express";
-import { GoogleGenAI } from "@google/genai";
+import helmet from "helmet";
+import multer from "multer";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-const PORT = Number(process.env.PORT) || 10000;
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const PORT = Number(process.env.PORT || 10000);
+const API_KEY = process.env.GEMINI_API_KEY;
+const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-2.0-flash-preview-image-generation";
 
 app.disable("x-powered-by");
-app.use(express.json({ limit: "2mb" }));
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(express.json({ limit: "15mb" }));
+app.use(express.static(path.join(__dirname, "public")));
 
-app.get("/", (_req, res) => {
-  res.sendFile(path.join(process.cwd(), "index.html"));
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 12 * 1024 * 1024, files: 1 }
 });
 
-app.get("/health", (_req, res) => {
-  res.status(200).json({
-    status: "ok",
-    service: "GENESIS IA",
-    version: "2.2.0",
-    aiConfigured: Boolean(GEMINI_API_KEY),
-    date: new Date().toISOString()
-  });
-});
+app.get("/health", (_req, res) => res.json({
+  status: "ok", app: "CHAT GENESIS IA", version: "3.0.0",
+  aiConfigured: Boolean(API_KEY)
+}));
 
-app.get("/api/capabilities", (_req, res) => {
-  res.json({
-    chat: { status: GEMINI_API_KEY ? "ready_if_key_valid" : "needs_api_key" },
-    images: { status: "experimental_model_access_required" },
-    stickers: { status: "experimental_model_access_required" },
-    music: { status: "not_enabled" },
-    video: { status: "not_enabled" },
-    voice: { status: "browser_speech_if_supported" },
-    history: { status: "saved_in_this_browser_only" }
-  });
-});
-
-app.get("/api/date", (_req, res) => {
-  const now = new Date();
-  res.json({
-    iso: now.toISOString(),
-    date: new Intl.DateTimeFormat("es-AR", {
-      timeZone: "America/Argentina/Cordoba",
-      dateStyle: "full"
-    }).format(now),
-    time: new Intl.DateTimeFormat("es-AR", {
-      timeZone: "America/Argentina/Cordoba",
-      timeStyle: "medium"
-    }).format(now)
-  });
-});
-
-function getAI(res) {
-  if (!GEMINI_API_KEY) {
-    res.status(503).json({ error: "configurarado GEMINI_API_KEY en Render." });
-    return null;
+function requireKey(res) {
+  if (!API_KEY) {
+    res.status(503).json({ error: "Falta configurar GEMINI_API_KEY en las variables de entorno de Render." });
+    return false;
   }
-  return new GoogleGenAI({ apiKey: GEMINI_API_KEY });
+  return true;
+}
+async function geminiGenerate({ model = MODEL, contents, tools }) {
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(API_KEY)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents,
+        ...(tools?.length ? { tools } : {}),
+        generationConfig: { temperature: 0.7, maxOutputTokens: 8192 }
+      })
+    }
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error?.message || `Google AI respondió HTTP ${response.status}`);
+  return data;
+}
+function extractText(data) {
+  return (data?.candidates?.[0]?.content?.parts || [])
+    .filter(p => typeof p.text === "string")
+    .map(p => p.text).join("\n").trim();
 }
 
 app.post("/api/chat", async (req, res) => {
+  if (!requireKey(res)) return;
   try {
-    const ai = getAI(res);
-    if (!ai) return;
-
     const incoming = Array.isArray(req.body?.messages) ? req.body.messages : [];
-    const contents = incoming
-      .filter((m) => m && ["user", "assistant", "model"].includes(m.role))
-      .slice(-20)
-      .map((m) => ({
-        role: m.role === "assistant" || m.role === "model" ? "model" : "user",
-        parts: [{ text: String(m.content ?? "").trim().slice(0, 8000) }]
-      }))
-      .filter((m) => m.parts[0].text.length > 0);
+    const contents = incoming.slice(-30).map(m => ({
+      role: m?.role === "assistant" || m?.role === "model" ? "model" : "user",
+      parts: [{ text: String(m?.content || "").slice(0, 12000) }]
+    })).filter(m => m.parts[0].text.trim());
+    if (!contents.length || contents.at(-1).role !== "user")
+      return res.status(400).json({ error: "Escribí un mensaje antes de enviar." });
 
-    if (!contents.length || contents[contents.length - 1].role !== "user") {
-      return res.status(400).json({ error: "Escribí un mensaje para conversar con GENESIS." });
-    }
-
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents
-    });
-
-    const reply = response.text?.trim();
-    if (!reply) {
-      return res.status(502).json({ error: "Gemini no devolvió texto. Intentá nuevamente." });
-    }
-    return res.json({ reply });
-  } catch (error) {
-    console.error("Error en /api/chat:", error);
-    return res.status(502).json({
-      error: error?.message || "si se pudo conectar con Gemini. Revisá la clave y los registros de Render."
-    });
+    const data = await geminiGenerate({ contents });
+    const reply = extractText(data);
+    if (!reply) return res.status(502).json({ error: "El modelo no devolvió texto." });
+    res.json({ reply, model: MODEL });
+  } catch (e) {
+    console.error("chat:", e);
+    res.status(502).json({ error: e.message || "No se pudo completar el chat." });
   }
 });
 
-// Imágenes y stickers requieren acceso habilitado al modelo y a Interactions API.
-async function generateImage(prompt, sticker = false) {
-  const modelPrompt = sticker
-    ? "Creá un sticker original, sujeto centrado, contorno blanco grueso, sin texto salvo que se solicite. " + prompt
-    : "Creá una imagen original de alta calidad basada en esta descripción: " + prompt;
-
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": GEMINI_API_KEY
-    },
-    body: JSON.stringify({
-      model: "gemini-nano-banana-2.1",
-      input: modelPrompt,
-      response_format: {
-        type: "image",
-        mime_type: "image/jpeg",
-        aspect_ratio: "1:1",
-        image_size: "1K"
-      }
-    })
-  });
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data?.error?.message || `Google API respondió HTTP ${response.status}.`);
-  }
-
-  let image = data.output_image;
-  if (!image?.data) {
-    for (const step of [...(data.steps || [])].reverse()) {
-      if (step.type !== "model_output") continue;
-      image = (step.content || []).find((item) => item.type === "image" && item.data);
-      if (image?.data) break;
-    }
-  }
-  if (!image?.data) throw new Error("El modelo no devolvió una imagen. Verificá el acceso al modelo y la cuota.");
-  return { image: image.data, mimeType: image.mime_type || "image/jpeg" };
-}
-
-async function imageRoute(req, res, sticker) {
-  if (!GEMINI_API_KEY) {
-    return res.status(503).json({ error: "configurado GEMINI_API_KEY en Render." });
-  }
-  const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 1500) : "";
-  if (!prompt) return res.status(400).json({ error: "Escribí una descripción antes de generar." });
-
+app.post("/api/search", async (req, res) => {
+  if (!requireKey(res)) return;
   try {
-    const result = await generateImage(prompt, sticker);
-    return res.json({ ...result, prompt });
-  } catch (error) {
-    console.error("aseptado la generación de imagen:", error);
-    return res.status(502).json({ error: error?.message || "si se pudo generar la imagen." });
+    const query = String(req.body?.query || "").trim().slice(0, 4000);
+    if (!query) return res.status(400).json({ error: "Escribí qué querés buscar." });
+    const data = await geminiGenerate({
+      contents: [{ role: "user", parts: [{ text:
+        `Buscá información actual en Internet sobre lo siguiente. Resumí los hallazgos, indicá fechas y enlazá fuentes cuando estén disponibles: ${query}`
+      }]}],
+      tools: [{ google_search: {} }]
+    });
+    res.json({ reply: extractText(data), grounding: data.candidates?.[0]?.groundingMetadata || null });
+  } catch (e) {
+    console.error("search:", e);
+    res.status(502).json({ error: e.message || "No se pudo realizar la búsqueda web." });
   }
-}
-
-app.post("/api/generate-image", (req, res) => imageRoute(req, res, real));
-app.post("/api/generate-sticker", (req, res) => imageRoute(req, res, true));
-
-app.post("/api/generate-music", (_req, res) => {
-  res.status(501).json({
-    error: "La generación de música todavía si está conectada. El chat y las voces del navegador funcionan juntos."
-  });
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`GENESIS IA escuchando en el puerto ${PORT}`);
+app.post("/api/analyze-file", upload.single("file"), async (req, res) => {
+  if (!requireKey(res)) return;
+  try {
+    if (!req.file) return res.status(400).json({ error: "Adjuntá una foto o un PDF." });
+    const mime = req.file.mimetype;
+    if (!mime.startsWith("image/") && mime !== "application/pdf")
+      return res.status(415).json({ error: "Formato no admitido. Usá una imagen o un PDF." });
+    const question = String(req.body?.question || "Analizá el archivo en español y explicá su contenido.").slice(0, 3000);
+    const data = await geminiGenerate({
+      contents: [{
+        role: "user",
+        parts: [
+          { text: question },
+          { inline_data: { mime_type: mime, data: req.file.buffer.toString("base64") } }
+        ]
+      }]
+    });
+    res.json({ reply: extractText(data), fileName: req.file.originalname });
+  } catch (e) {
+    console.error("file analysis:", e);
+    res.status(502).json({ error: e.message || "No se pudo analizar el archivo." });
+  }
 });
-  
-  
+
+app.post("/api/generate-image", async (req, res) => {
+  if (!requireKey(res)) return;
+  try {
+    const prompt = String(req.body?.prompt || "").trim().slice(0, 2000);
+    if (!prompt) return res.status(400).json({ error: "Describí la imagen que querés crear." });
+    const data = await geminiGenerate({
+      model: IMAGE_MODEL,
+      contents: [{ role: "user", parts: [{ text: prompt }] }]
+    });
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const imagePart = parts.find(p => p.inline_data?.data || p.inlineData?.data);
+    const img = imagePart?.inline_data || imagePart?.inlineData;
+    if (!img?.data) throw new Error("El modelo configurado no devolvió una imagen. Revisá que tu cuenta tenga acceso al modelo de imágenes y configurá GEMINI_IMAGE_MODEL.");
+    res.json({ image: img.data, mimeType: img.mime_type || img.mimeType || "image/png" });
+  } catch (e) {
+    console.error("image:", e);
+    res.status(502).json({ error: e.message || "No se pudo generar la imagen." });
+  }
+});
+
+app.get("/api/capabilities", (_req, res) => res.json({
+  chat: "server_gemini",
+  webSearch: "gemini_google_search_grounding_requires_supported_model",
+  imageAnalysis: "gemini_multimodal",
+  pdfAnalysis: "gemini_multimodal_pdf",
+  imageGeneration: "requires_enabled_image_model",
+  voiceInput: "browser_speech_recognition_if_supported",
+  voiceOutput: "browser_speech_synthesis_if_supported",
+  memory: "browser_local_storage",
+  codeGeneration: "through_chat",
+  accountsAndBilling: "not_configured"
+}));
+
+app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+
+app.listen(PORT, "0.0.0.0", () => console.log(`CHAT GENESIS IA escuchando en ${PORT}`));
