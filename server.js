@@ -4,10 +4,12 @@ import path from "node:path";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 10000;
+const CHAT_MODEL = process.env.GEMINI_CHAT_MODEL || "gemini-3.8-flash";
+const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
 app.disable("x-powered-by");
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "15mb" }));
 
 app.get("/", (_req, res) => {
   res.sendFile(path.join(process.cwd(), "index.html"));
@@ -52,7 +54,7 @@ app.get("/api/date", (_req, res) => {
 
 function getAI(res) {
   if (!GEMINI_API_KEY) {
-    res.status(503).json({ error: "configurarado GEMINI_API_KEY en Render." });
+    res.status(503).json({ error: "Falta configurar GEMINI_API_KEY en Render." });
     return null;
   }
   return new GoogleGenAI({ apiKey: GEMINI_API_KEY });
@@ -78,7 +80,7 @@ app.post("/api/chat", async (req, res) => {
     }
 
     const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: CHAT_MODEL,
       contents
     });
 
@@ -90,55 +92,39 @@ app.post("/api/chat", async (req, res) => {
   } catch (error) {
     console.error("Error en /api/chat:", error);
     return res.status(502).json({
-      error: error?.message || "si se pudo conectar con Gemini. Revisá la clave y los registros de Render."
+      error: error?.message || "No se pudo conectar con Gemini. Revisá la clave y los registros de Render."
     });
   }
 });
 
-// Imágenes y stickers requieren acceso habilitado al modelo y a Interactions API.
+// Imágenes y stickers usan el modelo Gemini de generación de imágenes.
 async function generateImage(prompt, sticker = false) {
+  const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
   const modelPrompt = sticker
-    ? "Creá un sticker original, sujeto centrado, contorno blanco grueso, sin texto salvo que se solicite. " + prompt
-    : "Creá una imagen original de alta calidad basada en esta descripción: " + prompt;
+    ? "Create an original sticker: centered subject, thick clean white outline, simple readable background, no text unless requested. " + prompt
+    : "Create a high-quality original image based on this description: " + prompt;
 
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": GEMINI_API_KEY
-    },
-    body: JSON.stringify({
-      model: "gemini-nano-banana-2.1",
-      input: modelPrompt,
-      response_format: {
-        type: "image",
-        mime_type: "image/jpeg",
-        aspect_ratio: "1:1",
-        image_size: "1K"
-      }
-    })
+  const response = await ai.models.generateContent({
+    model: IMAGE_MODEL,
+    contents: modelPrompt,
+    config: { responseModalities: ["TEXT", "IMAGE"] }
   });
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data?.error?.message || `Google API respondió HTTP ${response.status}.`);
+  const parts = response.candidates?.[0]?.content?.parts || [];
+  const imagePart = parts.find((part) => part.inlineData?.data);
+  if (!imagePart) {
+    const explanation = parts.find((part) => part.text)?.text;
+    throw new Error(explanation || "El modelo no devolvió una imagen. Verificá el acceso al modelo y la cuota de tu cuenta.");
   }
-
-  let image = data.output_image;
-  if (!image?.data) {
-    for (const step of [...(data.steps || [])].reverse()) {
-      if (step.type !== "model_output") continue;
-      image = (step.content || []).find((item) => item.type === "image" && item.data);
-      if (image?.data) break;
-    }
-  }
-  if (!image?.data) throw new Error("El modelo no devolvió una imagen. Verificá el acceso al modelo y la cuota.");
-  return { image: image.data, mimeType: image.mime_type || "image/jpeg" };
+  return {
+    image: imagePart.inlineData.data,
+    mimeType: imagePart.inlineData.mimeType || "image/png"
+  };
 }
 
 async function imageRoute(req, res, sticker) {
   if (!GEMINI_API_KEY) {
-    return res.status(503).json({ error: "configurado GEMINI_API_KEY en Render." });
+    return res.status(503).json({ error: "Falta configurar GEMINI_API_KEY en Render." });
   }
   const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 1500) : "";
   if (!prompt) return res.status(400).json({ error: "Escribí una descripción antes de generar." });
@@ -147,18 +133,24 @@ async function imageRoute(req, res, sticker) {
     const result = await generateImage(prompt, sticker);
     return res.json({ ...result, prompt });
   } catch (error) {
-    console.error("aseptado la generación de imagen:", error);
-    return res.status(502).json({ error: error?.message || "si se pudo generar la imagen." });
+    console.error("Error al generar imagen:", error);
+    return res.status(502).json({ error: error?.message || "No se pudo generar la imagen." });
   }
 }
 
-app.post("/api/generate-image", (req, res) => imageRoute(req, res, real));
+app.post("/api/generate-image", (req, res) => imageRoute(req, res, false));
 app.post("/api/generate-sticker", (req, res) => imageRoute(req, res, true));
 
 app.post("/api/generate-music", (_req, res) => {
   res.status(501).json({
-    error: "La generación de música todavía si está conectada. El chat y las voces del navegador funcionan juntos."
+    error: "La generación de música todavía no está conectada. El chat y la voz del navegador funcionan por separado."
   });
+});
+
+app.use((err, _req, res, _next) => {
+  console.error("Error HTTP:", err);
+  if (res.headersSent) return;
+  res.status(err.status || 500).json({ error: err.status === 413 ? "El archivo o mensaje supera el límite permitido." : "Error interno del servidor." });
 });
 
 app.listen(PORT, "0.0.0.0", () => {
