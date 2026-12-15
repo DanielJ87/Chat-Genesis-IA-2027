@@ -16,6 +16,26 @@ app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "15mb" }));
 
+const allowedOrigins = new Set([
+  "https://chat-g-nesis-ia-5.onrender.com",
+  "https://localhost",
+  "http://localhost",
+  "capacitor://localhost",
+  process.env.APP_ORIGIN
+].filter(Boolean));
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  }
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 12 * 1024 * 1024, files: 1 },
@@ -225,6 +245,7 @@ app.get("/api/capabilities", (_req, res) => res.json({
 }));
 
 app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
+app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
 
 app.use((error, _req, res, _next) => {
   if (res.headersSent) return;

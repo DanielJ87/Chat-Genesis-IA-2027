@@ -51,6 +51,7 @@ textarea{min-height:95px;resize:vertical}.row{display:flex;gap:8px;flex-wrap:wra
 </main><footer>CHAT GENESIS IA · Versión 3.1.0</footer>
 <script>
 const $=id=>document.getElementById(id);
+const API_BASE=window.GENESIS_API_BASE_URL||(window.Capacitor? "https://chat-g-nesis-ia-5.onrender.com":"");
 let history=[];
 try{const stored=JSON.parse(localStorage.getItem("genesis_history")||"[]");if(Array.isArray(stored))history=stored}catch{localStorage.removeItem("genesis_history")}
 let lastReply=history.slice().reverse().find(m=>m&&m.role==="assistant")?.content||"",recognition=null;
@@ -61,7 +62,7 @@ document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.tab
 function addMsg(text,role){const d=document.createElement("div");d.className="msg "+(role==="user"?"user":"bot");d.textContent=text;$("messages").append(d);$("messages").scrollTop=$("messages").scrollHeight}
 if(history.length){$("messages").innerHTML="";history.forEach(m=>addMsg(String(m.content||""),m.role==="user"?"user":"assistant"));}
 function persist(){localStorage.setItem("genesis_history",JSON.stringify(history.slice(-60)))}
-async function post(url,body){const r=await fetch(url,{method:"POST",body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{"Content-Type":"application/json"}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||("Error del servidor ("+r.status+")"));return d}
+async function post(url,body){const r=await fetch(API_BASE+url,{method:"POST",body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{"Content-Type":"application/json"}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||("Error del servidor ("+r.status+")"));return d}
 $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("chatInput").value.trim();if(!text)return;$("chatInput").value="";addMsg(text,"user");history.push({role:"user",content:text});persist();$("send").disabled=true;status("chatStatus","GENESIS está pensando…");
 try{const d=await post("/api/chat",{messages:history});lastReply=d.reply;history.push({role:"assistant",content:d.reply});persist();addMsg(d.reply,"assistant");status("chatStatus","Respuesta recibida.");if(localStorage.getItem("genesis_auto_voice")==="yes")speak(d.reply)}
 catch(err){status("chatStatus",err.message,true)}finally{$("send").disabled=false}};
@@ -80,6 +81,6 @@ $("speakLast").onclick=()=>lastReply?speak(lastReply):status("chatStatus","Todav
 $("stopSpeak").onclick=()=>speechSynthesis?.cancel();
 $("voiceStart").onclick=$("dictate").onclick=()=>{const API=window.SpeechRecognition||window.webkitSpeechRecognition;if(!API)return status("voiceStatus","Reconocimiento de voz no disponible. Probá Chrome.",true);recognition?.abort();recognition=new API();recognition.lang="es-AR";recognition.interimResults=false;recognition.onresult=e=>{$("chatInput").value=e.results[0][0].transcript;showTab("chat");$("chatInput").focus();status("voiceStatus","Dictado listo. Tocá Enviar.")};recognition.onerror=e=>status("voiceStatus","Error de micrófono: "+e.error,true);recognition.start();status("voiceStatus","Escuchando…")};
 $("voiceStop").onclick=()=>recognition?.stop();
-fetch("/health").then(r=>r.json()).then(d=>status("status",d.aiConfigured?"Servidor conectado · IA configurada":"Servidor conectado · falta GEMINI_API_KEY",!d.aiConfigured)).catch(()=>status("status","No se pudo conectar al servidor",true));
-fetch("/api/capabilities").then(r=>r.json()).then(d=>$("capabilities").textContent=JSON.stringify(d,null,2)).catch(()=>{});
+fetch(API_BASE+"/health").then(r=>r.json()).then(d=>status("status",d.aiConfigured?"Servidor conectado · IA configurada":"Servidor conectado · falta GEMINI_API_KEY",!d.aiConfigured)).catch(()=>status("status","No se pudo conectar al servidor",true));
+fetch(API_BASE+"/api/capabilities").then(r=>r.json()).then(d=>$("capabilities").textContent=JSON.stringify(d,null,2)).catch(()=>{});
 </script></body></html>
