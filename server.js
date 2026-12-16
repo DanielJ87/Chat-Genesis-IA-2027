@@ -58,6 +58,20 @@ function extractText(data) {
     .map(p => p.text).join("\n").trim();
 }
 
+function extractGrounding(data) {
+  const metadata = data?.candidates?.[0]?.groundingMetadata || null;
+  const sources = (metadata?.groundingChunks || [])
+    .map(chunk => chunk?.web)
+    .filter(source => source?.uri)
+    .map(source => ({
+      title: source.title || source.domain || "Fuente web",
+      url: source.uri,
+      domain: source.domain || ""
+    }));
+  const searchQueries = metadata?.webSearchQueries || metadata?.searchQueries || [];
+  return { grounding: metadata, sources, searchQueries };
+}
+
 app.post("/api/chat", async (req, res) => {
   if (!requireKey(res)) return;
   try {
@@ -69,10 +83,19 @@ app.post("/api/chat", async (req, res) => {
     if (!contents.length || contents.at(-1).role !== "user")
       return res.status(400).json({ error: "Escribí un mensaje antes de enviar." });
 
-    const data = await geminiGenerate({ contents });
+    const webSearch = req.body?.webSearch === true;
+    if (webSearch) {
+      const lastUserPart = contents.at(-1)?.parts?.[0];
+      if (lastUserPart) lastUserPart.text += "\n\nRespondé con información actual consultando Google Search. Indicá fechas concretas y diferenciá hechos confirmados de datos no verificados.";
+    }
+    const data = await geminiGenerate({
+      contents,
+      ...(webSearch ? { tools: [{ google_search: {} }] } : {})
+    });
     const reply = extractText(data);
     if (!reply) return res.status(502).json({ error: "El modelo no devolvió texto." });
-    res.json({ reply, model: MODEL });
+    const web = webSearch ? extractGrounding(data) : { grounding: null, sources: [], searchQueries: [] };
+    res.json({ reply, model: MODEL, webSearch, searchedAt: webSearch ? new Date().toISOString() : null, ...web });
   } catch (e) {
     console.error("chat:", e);
     res.status(502).json({ error: e.message || "No se pudo completar el chat." });
@@ -90,7 +113,8 @@ app.post("/api/search", async (req, res) => {
       }]}],
       tools: [{ google_search: {} }]
     });
-    res.json({ reply: extractText(data), grounding: data.candidates?.[0]?.groundingMetadata || null });
+    const web = extractGrounding(data);
+    res.json({ reply: extractText(data), searchedAt: new Date().toISOString(), ...web });
   } catch (e) {
     console.error("search:", e);
     res.status(502).json({ error: e.message || "No se pudo realizar la búsqueda web." });
@@ -160,7 +184,8 @@ app.post("/api/generate-image", async (req, res) => {
 
 app.get("/api/capabilities", (_req, res) => res.json({
   chat: "server_gemini",
-  webSearch: "gemini_google_search_grounding_requires_supported_model",
+  webSearch: "google_search_grounding_enabled_for_chat_and_search",
+  realTimeSearch: "on_demand_current_web_search_per_request",
   imageAnalysis: "gemini_multimodal",
   pdfAnalysis: "gemini_multimodal_pdf",
   imageGeneration: OPENAI_API_KEY ? "openai_images_api_ready" : "requires_OPENAI_API_KEY_in_render",
