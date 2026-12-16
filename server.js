@@ -83,10 +83,10 @@ function decodeHtml(value = "") {
   return value
     .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
-    .replace(/&#(\\d+);/g, (_m, n) => String.fromCodePoint(Number(n)));
+    .replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Number(n)));
 }
 function stripHtml(value = "") {
-  return decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ")).trim();
+  return decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")).trim();
 }
 async function searchWebIndependent(query) {
   // DuckDuckGo funciona sin consumir cuota de Gemini ni requerir otra clave API.
@@ -98,9 +98,9 @@ async function searchWebIndependent(query) {
   if (!response.ok) throw new Error(`El buscador web respondió HTTP ${response.status}`);
   const html = await response.text();
   const results = [];
-  const blocks = html.match(/<div[^>]*class="[^"]*result[^"]*"[^>]*>[\\s\\S]*?<\\/div>\\s*<\\/div>/gi) || [];
+  const blocks = html.match(/<div[^>]*class="[^"]*result[^"]*"[^>]*>[\s\S]*?<\/div>\s*<\/div>/gi) || [];
   for (const block of blocks) {
-    const linkMatch = block.match(/<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/i);
+    const linkMatch = block.match(/<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
     if (!linkMatch) continue;
     let href = decodeHtml(linkMatch[1]);
     try {
@@ -108,8 +108,8 @@ async function searchWebIndependent(query) {
       const redirected = parsed.searchParams.get("uddg");
       if (redirected) href = decodeURIComponent(redirected);
     } catch {}
-    if (!/^https?:\\/\\//i.test(href)) continue;
-    const snippetMatch = block.match(/<(?:a|div)[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\\s\\S]*?)<\\/(?:a|div)>/i);
+    if (!/^https?:\/\//i.test(href)) continue;
+    const snippetMatch = block.match(/<(?:a|div)[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div)>/i);
     results.push({ title: stripHtml(linkMatch[2]), url: href, snippet: stripHtml(snippetMatch?.[1] || "") });
     if (results.length >= 8) break;
   }
