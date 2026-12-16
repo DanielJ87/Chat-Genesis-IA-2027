@@ -34,7 +34,7 @@ textarea{min-height:95px;resize:vertical}.row{display:flex;gap:8px;flex-wrap:wra
 <form id="chatForm"><textarea id="chatInput" placeholder="Escribí tu mensaje…" required></textarea><button id="send">Enviar ➤</button></form>
 <div class="row"><button id="dictate" type="button">🎙️ Dictar</button><button id="speakLast" type="button">🔊 Leer respuesta</button><button id="stopSpeak" type="button">⏹ Detener voz</button></div><div id="chatStatus" class="status"></div>
 </section>
-<section id="image" class="panel"><h2>Generar imágenes</h2><p class="small">Necesita que el modelo de imágenes esté habilitado para tu clave de Google AI.</p>
+<section id="image" class="panel"><h2>Generar imágenes</h2><p class="small">Generación de imágenes con OpenAI. Requiere configurar OPENAI_API_KEY en Render.</p>
 <textarea id="imagePrompt" placeholder="Describí la imagen que querés crear…"></textarea><button id="makeImage">Crear imagen</button><div id="imageStatus" class="status"></div><div id="imageOutput" class="output"></div></section>
 <section id="files" class="panel"><h2>Analizar fotografías y PDF</h2><p class="small">Adjuntá una imagen o un PDF de hasta 12 MB.</p>
 <input id="fileInput" type="file" accept="image/*,application/pdf"><textarea id="fileQuestion" placeholder="¿Qué querés que revise? (opcional)"></textarea>
@@ -78,6 +78,6 @@ $("speakLast").onclick=()=>lastReply?speak(lastReply):status("chatStatus","Todav
 $("stopSpeak").onclick=()=>speechSynthesis?.cancel();
 $("voiceStart").onclick=$("dictate").onclick=()=>{const API=window.SpeechRecognition||window.webkitSpeechRecognition;if(!API)return status("voiceStatus","Reconocimiento de voz no disponible. Probá Chrome.",true);recognition?.abort();recognition=new API();recognition.lang="es-AR";recognition.interimResults=false;recognition.onresult=e=>{$("chatInput").value=e.results[0][0].transcript;showTab("chat");$("chatInput").focus();status("voiceStatus","Dictado listo. Tocá Enviar.")};recognition.onerror=e=>status("voiceStatus","Error de micrófono: "+e.error,true);recognition.start();status("voiceStatus","Escuchando…")};
 $("voiceStop").onclick=()=>recognition?.stop();
-fetch("/health").then(r=>r.json()).then(d=>status("status",d.aiConfigured?"Servidor conectado · IA configurada":"Servidor conectado · falta GEMINI_API_KEY",!d.aiConfigured)).catch(()=>status("status","No se pudo conectar al servidor",true));
+fetch("/health").then(r=>r.json()).then(d=>status("status",d.aiConfigured?"Servidor conectado · chat IA configurado":"Servidor conectado · falta GEMINI_API_KEY",!d.aiConfigured)).catch(()=>status("status","No se pudo conectar al servidor",true));
 fetch("/api/capabilities").then(r=>r.json()).then(d=>$("capabilities").textContent=JSON.stringify(d,null,2)).catch(()=>{});
 </script></body></html>
