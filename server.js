@@ -8,6 +8,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = Number(process.env.PORT || 10000);
 const API_KEY = process.env.GEMINI_API_KEY;
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+const OPENAI_IMAGE_MODEL = process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.6-flare";
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-2.0-flash-preview-image-generation";
 
@@ -23,7 +25,7 @@ const upload = multer({
 
 app.get("/health", (_req, res) => res.json({
   status: "ok", app: "CHAT GENESIS IA", version: "3.0.0",
-  aiConfigured: Boolean(API_KEY)
+  aiConfigured: Boolean(API_KEY), imageGenerationConfigured: Boolean(OPENAI_API_KEY)
 }));
 
 function requireKey(res) {
@@ -120,21 +122,38 @@ app.post("/api/analyze-file", upload.single("file"), async (req, res) => {
 });
 
 app.post("/api/generate-image", async (req, res) => {
-  if (!requireKey(res)) return;
+  if (!OPENAI_API_KEY) {
+    return res.status(503).json({ error: "Falta configurar OPENAI_API_KEY en Render. Agregala en Environment para activar la generación de imágenes." });
+  }
   try {
-    const prompt = String(req.body?.prompt || "").trim().slice(0, 2000);
+    const prompt = String(req.body?.prompt || "").trim().slice(0, 4000);
     if (!prompt) return res.status(400).json({ error: "Describí la imagen que querés crear." });
-    const data = await geminiGenerate({
-      model: IMAGE_MODEL,
-      contents: [{ role: "user", parts: [{ text: prompt }] }]
+
+    const response = await fetch("https://api.openai.com/v1/images/generations", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${OPENAI_API_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: OPENAI_IMAGE_MODEL,
+        prompt,
+        size: "1024x1024",
+        quality: "medium",
+        output_format: "png",
+        n: 1
+      })
     });
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const imagePart = parts.find(p => p.inline_data?.data || p.inlineData?.data);
-    const img = imagePart?.inline_data || imagePart?.inlineData;
-    if (!img?.data) throw new Error("El modelo configurado no devolvió una imagen. Revisá que tu cuenta tenga acceso al modelo de imágenes y configurá GEMINI_IMAGE_MODEL.");
-    res.json({ image: img.data, mimeType: img.mime_type || img.mimeType || "image/png" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = data?.error?.message || `OpenAI respondió HTTP ${response.status}`;
+      throw new Error(message);
+    }
+    const image = data?.data?.[0]?.b64_json;
+    if (!image) throw new Error("OpenAI no devolvió una imagen. Revisá el acceso y la facturación de tu cuenta API.");
+    res.json({ image, mimeType: "image/png", model: OPENAI_IMAGE_MODEL });
   } catch (e) {
-    console.error("image:", e);
+    console.error("image generation:", e);
     res.status(502).json({ error: e.message || "No se pudo generar la imagen." });
   }
 });
@@ -144,7 +163,7 @@ app.get("/api/capabilities", (_req, res) => res.json({
   webSearch: "gemini_google_search_grounding_requires_supported_model",
   imageAnalysis: "gemini_multimodal",
   pdfAnalysis: "gemini_multimodal_pdf",
-  imageGeneration: "requires_enabled_image_model",
+  imageGeneration: OPENAI_API_KEY ? "openai_images_api_ready" : "requires_OPENAI_API_KEY_in_render",
   voiceInput: "browser_speech_recognition_if_supported",
   voiceOutput: "browser_speech_synthesis_if_supported",
   memory: "browser_local_storage",
