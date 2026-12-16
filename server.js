@@ -79,20 +79,55 @@ app.post("/api/chat", async (req, res) => {
   }
 });
 
+function decodeHtml(value = "") {
+  return value
+    .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
+    .replace(/&#(\\d+);/g, (_m, n) => String.fromCodePoint(Number(n)));
+}
+function stripHtml(value = "") {
+  return decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ")).trim();
+}
+async function searchWebIndependent(query) {
+  // DuckDuckGo funciona sin consumir cuota de Gemini ni requerir otra clave API.
+  const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
+  const response = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; GenesisWebSearch/1.0)", "Accept": "text/html" },
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw new Error(`El buscador web respondió HTTP ${response.status}`);
+  const html = await response.text();
+  const results = [];
+  const blocks = html.match(/<div[^>]*class="[^"]*result[^"]*"[^>]*>[\\s\\S]*?<\\/div>\\s*<\\/div>/gi) || [];
+  for (const block of blocks) {
+    const linkMatch = block.match(/<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/i);
+    if (!linkMatch) continue;
+    let href = decodeHtml(linkMatch[1]);
+    try {
+      const parsed = new URL(href, "https://duckduckgo.com");
+      const redirected = parsed.searchParams.get("uddg");
+      if (redirected) href = decodeURIComponent(redirected);
+    } catch {}
+    if (!/^https?:\\/\\//i.test(href)) continue;
+    const snippetMatch = block.match(/<(?:a|div)[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\\s\\S]*?)<\\/(?:a|div)>/i);
+    results.push({ title: stripHtml(linkMatch[2]), url: href, snippet: stripHtml(snippetMatch?.[1] || "") });
+    if (results.length >= 8) break;
+  }
+  if (!results.length) throw new Error("El buscador no devolvió resultados en este momento. Intentá nuevamente con otras palabras.");
+  return results;
+}
+
 app.post("/api/search", async (req, res) => {
-  if (!requireKey(res)) return;
   try {
     const query = String(req.body?.query || "").trim().slice(0, 4000);
     if (!query) return res.status(400).json({ error: "Escribí qué querés buscar." });
-    const data = await geminiGenerate({
-      contents: [{ role: "user", parts: [{ text:
-        `Buscá información actual en Internet sobre lo siguiente. Resumí los hallazgos, indicá fechas y enlazá fuentes cuando estén disponibles: ${query}`
-      }]}],
-      tools: [{ google_search: {} }]
-    });
-    res.json({ reply: extractText(data), grounding: data.candidates?.[0]?.groundingMetadata || null });
+    const results = await searchWebIndependent(query);
+    const reply = results.map((item, index) =>
+      `${index + 1}. ${item.title}\\n${item.snippet || "Abrí el enlace para consultar el contenido."}\\nFuente: ${item.url}`
+    ).join("\\n\\n");
+    res.json({ reply, results, provider: "DuckDuckGo", live: true });
   } catch (e) {
-    console.error("search:", e);
+    console.error("independent web search:", e);
     res.status(502).json({ error: e.message || "No se pudo realizar la búsqueda web." });
   }
 });
@@ -160,7 +195,7 @@ app.post("/api/generate-image", async (req, res) => {
 
 app.get("/api/capabilities", (_req, res) => res.json({
   chat: "server_gemini",
-  webSearch: "gemini_google_search_grounding_requires_supported_model",
+  webSearch: "duckduckgo_independent_web_search_no_gemini_quota",
   imageAnalysis: "gemini_multimodal",
   pdfAnalysis: "gemini_multimodal_pdf",
   imageGeneration: OPENAI_API_KEY ? "openai_images_api_ready" : "requires_OPENAI_API_KEY_in_render",
