@@ -123,8 +123,8 @@ app.post("/api/search", async (req, res) => {
     if (!query) return res.status(400).json({ error: "Escribí qué querés buscar." });
     const results = await searchWebIndependent(query);
     const reply = results.map((item, index) =>
-      `${index + 1}. ${item.title}\\n${item.snippet || "Abrí el enlace para consultar el contenido."}\\nFuente: ${item.url}`
-    ).join("\\n\\n");
+      `${index + 1}. ${item.title}\n${item.snippet || "Abrí el enlace para consultar el contenido."}\nFuente: ${item.url}`
+    ).join("\n\n");
     res.json({ reply, results, provider: "DuckDuckGo", live: true });
   } catch (e) {
     console.error("independent web search:", e);
