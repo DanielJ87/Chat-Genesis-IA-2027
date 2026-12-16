@@ -18,7 +18,8 @@ textarea{min-height:95px;resize:vertical}.row{display:flex;gap:8px;flex-wrap:wra
 .user{background:#39345f;margin-left:8%}.bot{background:#252a45;margin-right:8%}
 #chatForm{display:flex;gap:8px;align-items:end}#chatInput{flex:1;margin:0}.status{white-space:pre-wrap;color:#c9c2ff;font-size:13px;margin:10px 0}.error{color:#ffaaaa}
 .output img{max-width:100%;max-height:520px;display:block;margin:12px auto;border-radius:12px}
-.small{font-size:12px;color:var(--muted)}footer{text-align:center;color:#8589a8;font-size:12px;padding:20px}
+.small{font-size:12px;color:var(--muted)}.inline-check{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:14px;margin:10px 0}.inline-check input{width:auto;margin:0}.sources{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:#11152a}.sources h3{font-size:14px;margin:0 0 8px;color:#c0b5ff}.sources a{display:block;color:#b9c9ff;text-decoration:underline;margin:7px 0;overflow-wrap:anywhere}.source-meta{font-size:11px;color:var(--muted)}.search-chip{display:inline-block;background:#303653;border-radius:20px;padding:7px 10px;margin:4px;color:#e5e3ff;text-decoration:none;font-size:12px}
+footer{text-align:center;color:#8589a8;font-size:12px;padding:20px}
 @media(max-width:540px){.tabs{grid-template-columns:repeat(2,1fr)}#chatForm{display:block}#chatForm button{width:100%;margin-top:7px}#messages{height:300px}}
 </style></head>
 <body>
@@ -31,16 +32,17 @@ textarea{min-height:95px;resize:vertical}.row{display:flex;gap:8px;flex-wrap:wra
 </nav>
 <section id="chat" class="panel active"><h2>Conversar con GENESIS</h2><div id="messages"><div class="msg bot">¡Hola! Soy GENESIS IA. ¿En qué puedo ayudarte?</div></div>
 <div class="row"><button id="newChat" type="button">＋ Nuevo chat</button><button id="clearMemory" type="button">Borrar memoria local</button></div>
+<label class="inline-check"><input id="chatWebSearch" type="checkbox"> Buscar en Internet para esta respuesta (información actual)</label>
 <form id="chatForm"><textarea id="chatInput" placeholder="Escribí tu mensaje…" required></textarea><button id="send">Enviar ➤</button></form>
-<div class="row"><button id="dictate" type="button">🎙️ Dictar</button><button id="speakLast" type="button">🔊 Leer respuesta</button><button id="stopSpeak" type="button">⏹ Detener voz</button></div><div id="chatStatus" class="status"></div>
+<div class="row"><button id="dictate" type="button">🎙️ Dictar</button><button id="speakLast" type="button">🔊 Leer respuesta</button><button id="stopSpeak" type="button">⏹ Detener voz</button></div><div id="chatStatus" class="status"></div><div id="chatSources"></div>
 </section>
 <section id="image" class="panel"><h2>Generar imágenes</h2><p class="small">Generación de imágenes con OpenAI. Requiere configurar OPENAI_API_KEY en Render.</p>
 <textarea id="imagePrompt" placeholder="Describí la imagen que querés crear…"></textarea><button id="makeImage">Crear imagen</button><div id="imageStatus" class="status"></div><div id="imageOutput" class="output"></div></section>
 <section id="files" class="panel"><h2>Analizar fotografías y PDF</h2><p class="small">Adjuntá una imagen o un PDF de hasta 12 MB.</p>
 <input id="fileInput" type="file" accept="image/*,application/pdf"><textarea id="fileQuestion" placeholder="¿Qué querés que revise? (opcional)"></textarea>
 <button id="analyzeFile">Analizar archivo</button><div id="fileStatus" class="status"></div><div id="fileOutput" class="msg bot" hidden></div></section>
-<section id="web" class="panel"><h2>Búsqueda en Internet</h2><textarea id="webQuery" placeholder="¿Qué información actual querés buscar?"></textarea>
-<button id="searchWeb">Buscar en Internet</button><div id="webStatus" class="status"></div><div id="webOutput" class="msg bot" hidden></div></section>
+<section id="web" class="panel"><h2>Internet avanzado · Tiempo real</h2><p class="small">GENESIS consulta Google Search al momento de cada búsqueda y muestra fuentes para verificar la información. No es una transmisión continua en segundo plano.</p><textarea id="webQuery" placeholder="Ej.: últimas noticias, cotización actual, resultados deportivos, información reciente…"></textarea>
+<button id="searchWeb">🔎 Buscar ahora</button><div id="webStatus" class="status"></div><div id="webOutput" class="msg bot" hidden></div><div id="webSources"></div></section>
 <section id="voice" class="panel"><h2>Conversación hablada</h2><p>La voz utiliza las funciones disponibles en tu navegador o dispositivo.</p>
 <div class="row"><button id="voiceStart">🎙️ Hablar y dictar</button><button id="voiceStop" type="button">Detener micrófono</button></div>
 <label class="small">Voz de lectura</label><select id="voiceSelect"></select><label class="small">Velocidad</label><select id="voiceRate"><option value=".85">Lenta</option><option value="1" selected>Normal</option><option value="1.15">Rápida</option></select>
@@ -58,10 +60,34 @@ function status(id,msg,error=false){$(id).textContent=msg;$(id).classList.toggle
 function showTab(id){document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===id));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===id))}
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function addMsg(text,role){const d=document.createElement("div");d.className="msg "+(role==="user"?"user":"bot");d.textContent=text;$("messages").append(d);$("messages").scrollTop=$("messages").scrollHeight}
+function renderSources(containerId,data){
+  const root=$(containerId);root.replaceChildren();
+  const sources=Array.isArray(data?.sources)?data.sources:[];
+  const queries=Array.isArray(data?.searchQueries)?data.searchQueries:[];
+  if(!sources.length&&!queries.length)return;
+  const box=document.createElement("div");box.className="sources";
+  const heading=document.createElement("h3");heading.textContent="Fuentes consultadas";box.append(heading);
+  sources.forEach(source=>{
+    try{
+      const url=new URL(source.url);
+      if(!["https:","http:"].includes(url.protocol))return;
+      const a=document.createElement("a");a.href=url.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent=source.title||source.domain||url.hostname;box.append(a);
+      const meta=document.createElement("div");meta.className="source-meta";meta.textContent=source.domain||url.hostname;box.append(meta);
+    }catch{}
+  });
+  if(queries.length){
+    const label=document.createElement("div");label.className="source-meta";label.textContent="Búsquedas relacionadas:";box.append(label);
+    queries.forEach(query=>{
+      const a=document.createElement("a");a.className="search-chip";a.target="_blank";a.rel="noopener noreferrer";a.href="https://www.google.com/search?q="+encodeURIComponent(String(query));a.textContent=String(query);box.append(a);
+    });
+  }
+  const time=document.createElement("div");time.className="source-meta";time.textContent=data.searchedAt?"Consulta realizada: "+new Date(data.searchedAt).toLocaleString():"";box.append(time);
+  root.append(box);
+}
 function persist(){localStorage.setItem("genesis_history",JSON.stringify(history.slice(-60)))}
 async function post(url,body){const r=await fetch(url,{method:"POST",body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{"Content-Type":"application/json"}});const d=await r.json();if(!r.ok)throw Error(d.error||"Error del servidor");return d}
 $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("chatInput").value.trim();if(!text)return;$("chatInput").value="";addMsg(text,"user");history.push({role:"user",content:text});persist();$("send").disabled=true;status("chatStatus","GENESIS está pensando…");
-try{const d=await post("/api/chat",{messages:history});lastReply=d.reply;history.push({role:"assistant",content:d.reply});persist();addMsg(d.reply,"assistant");status("chatStatus","Respuesta recibida.");if(localStorage.getItem("genesis_auto_voice")==="yes")speak(d.reply)}
+try{const webSearch=$("chatWebSearch").checked;const d=await post("/api/chat",{messages:history,webSearch});lastReply=d.reply;history.push({role:"assistant",content:d.reply});persist();addMsg(d.reply,"assistant");renderSources("chatSources",d);status("chatStatus",webSearch?"Respuesta actualizada con búsqueda web.":"Respuesta recibida.");if(localStorage.getItem("genesis_auto_voice")==="yes")speak(d.reply)}
 catch(err){status("chatStatus",err.message,true)}finally{$("send").disabled=false}};
 $("newChat").onclick=()=>{history=[];persist();$("messages").innerHTML="";addMsg("Nuevo chat iniciado. ¿En qué puedo ayudarte?","assistant");status("chatStatus","Chat nuevo.")};
 $("clearMemory").onclick=()=>{if(confirm("¿Borrar el historial guardado en este navegador?")){localStorage.removeItem("genesis_history");history=[];status("chatStatus","Memoria local borrada.")}};
@@ -69,8 +95,8 @@ $("makeImage").onclick=async()=>{const prompt=$("imagePrompt").value.trim();if(!
 try{const d=await post("/api/generate-image",{prompt});const img=document.createElement("img");img.src=`data:${d.mimeType};base64,${d.image}`;$("imageOutput").append(img);status("imageStatus","Imagen generada.")}catch(e){status("imageStatus",e.message,true)}};
 $("analyzeFile").onclick=async()=>{const file=$("fileInput").files[0];if(!file)return status("fileStatus","Elegí un archivo.",true);const fd=new FormData();fd.append("file",file);fd.append("question",$("fileQuestion").value);status("fileStatus","Analizando archivo…");$("fileOutput").hidden=true;
 try{const d=await post("/api/analyze-file",fd);$("fileOutput").hidden=false;$("fileOutput").textContent=d.reply;status("fileStatus","Análisis terminado.")}catch(e){status("fileStatus",e.message,true)}};
-$("searchWeb").onclick=async()=>{const query=$("webQuery").value.trim();if(!query)return;status("webStatus","Buscando…");$("webOutput").hidden=true;
-try{const d=await post("/api/search",{query});$("webOutput").hidden=false;$("webOutput").textContent=d.reply||"Sin resultados.";status("webStatus","Búsqueda terminada. Verificá las fuentes enlazadas en la respuesta.")}catch(e){status("webStatus",e.message,true)}};
+$("searchWeb").onclick=async()=>{const query=$("webQuery").value.trim();if(!query)return;status("webStatus","Consultando Google Search…");$("webOutput").hidden=true;$("webSources").replaceChildren();
+try{const d=await post("/api/search",{query});$("webOutput").hidden=false;$("webOutput").textContent=d.reply||"Sin resultados.";renderSources("webSources",d);status("webStatus","Búsqueda terminada · "+(d.searchedAt?new Date(d.searchedAt).toLocaleString():"consulta actual"))}catch(e){status("webStatus",e.message,true)}};
 function speak(text){if(!("speechSynthesis"in window))return status("voiceStatus","Tu dispositivo no admite voz de lectura.",true);speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const voices=speechSynthesis.getVoices();const v=voices[Number($("voiceSelect").value)];if(v){u.voice=v;u.lang=v.lang}else u.lang="es-AR";u.rate=Number($("voiceRate").value)||1;speechSynthesis.speak(u)}
 function loadVoices(){const sel=$("voiceSelect"),v=speechSynthesis?.getVoices?.()||[];sel.innerHTML="";v.forEach((x,i)=>{const o=document.createElement("option");o.value=i;o.textContent=`${x.name} (${x.lang})`;sel.append(o)});const ix=v.findIndex(x=>x.lang.toLowerCase().startsWith("es"));if(ix>=0)sel.value=ix}
 if("speechSynthesis"in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
